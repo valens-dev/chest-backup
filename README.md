@@ -1,18 +1,18 @@
 # chest-backup
 
-A full-stack backup management system — schedule and monitor backups of files, Docker containers, PostgreSQL, and SQLite databases from a web dashboard or CLI.
+A full-stack backup management system to schedule and monitor backups of files, Docker containers, PostgreSQL, and SQLite databases from a web dashboard or CLI.
 
 ## Features
 
-- **Sources** — file paths, SQLite (host or container), PostgreSQL (host or container), container volumes
-- **Destinations** — local filesystem and SFTP, with per-destination retention
-- **Scheduling** — cron-driven runs, plus manual runs from the dashboard or API
-- **Activity screen** — every run and log line in one place, with live streaming
-- **Restore** — browse any snapshot's file tree and restore selected files to a target path (with dry-run preview)
-- **Notifications** — Discord alerts on backup success/failure
-- **Dry-run mode** — validate configuration without running backups
-- **Environment variable interpolation** — reference secrets from `.env` in config
-- **Web dashboard and API server** — both share the same backup engine
+- **Sources**: file paths, SQLite (host or container), PostgreSQL (host or container), container volumes
+- **Destinations**: local filesystem and SFTP, with per-destination retention
+- **Scheduling**: cron-driven runs, plus manual runs from the dashboard or API
+- **Activity screen**: every run and log line in one place, with live streaming
+- **Restore**: browse any snapshot's file tree and restore selected files to a target path (with dry-run preview)
+- **Notifications**: Discord alerts on backup success/failure
+- **Dry-run mode**: validate configuration without running backups
+- **Environment variable interpolation**: reference secrets from `.env` in config
+- **Web dashboard and API server**: both share the same backup engine
 
 ## Screenshots
 
@@ -40,10 +40,10 @@ A full-stack backup management system — schedule and monitor backups of files,
 ## Architecture
 
 ```
-packages/api    # Hono API server (Bun) — orchestration, scheduling, run history
-packages/core   # Backup engine — sources, destinations, incremental sync, retention, restore
-packages/daemon # CLI entry point — daemon, one-off runs, dry-run
-packages/web    # React + Vite frontend — dashboard, activity, restore, config editor
+packages/api    # Hono API server (Bun): orchestration, scheduling, run history
+packages/core   # Backup engine: sources, destinations, incremental sync, retention, restore
+packages/daemon # CLI entry point: daemon, one-off runs, dry-run
+packages/web    # React + Vite frontend: dashboard, activity, restore, config editor
 packages/shared # Types shared across packages
 ```
 
@@ -79,16 +79,16 @@ CLI flags: `--config <path>`, `--dry-run`, `--run-now`.
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/backups` | List runs — `page`, `limit`, `status`, `trigger`, `destinationId`, `search`, `from`, `to`, `sort` |
+| `GET` | `/api/backups` | List runs: `page`, `limit`, `status`, `trigger`, `destinationId`, `search`, `from`, `to`, `sort` |
 | `GET` | `/api/backups/stats` | Aggregated stats for the same filter set |
 | `GET` | `/api/backups/:id` | A single run (id or runId) |
 | `GET` | `/api/backups/progress` | The active (or last finished) run |
 | `GET` | `/api/backups/active` | The active run, or `null` |
 | `POST` | `/api/backups/run` | Trigger a manual run |
-| `GET` | `/api/logs` | List log entries — `level`, `levels`, `search`, `runId`, `since`, `page`, `limit` |
+| `GET` | `/api/logs` | List log entries: `level`, `levels`, `search`, `runId`, `since`, `page`, `limit` |
 | `GET` | `/api/logs/stats` | Entry counts per level |
 | `DELETE` | `/api/logs` | Clear the stored log file |
-| `GET` | `/api/events/stream` | Server-Sent Events — `log` and `run` frames with keepalives |
+| `GET` | `/api/events/stream` | Server-Sent Events: `log` and `run` frames with keepalives |
 | `GET` | `/api/restores/snapshots?destinationId=` | List snapshot periods for a destination |
 | `GET` | `/api/restores/snapshots/:id/:period/files` | File tree of a snapshot |
 | `POST` | `/api/restores` | Start a restore job (`files`, `targetRoot`, `overwrite`, `dryRun`) |
