@@ -105,7 +105,7 @@ const PostgresDatabasesSchema = z.object({
 })
 
 const SnapshotKeySchema = z.string().refine((key) => isPeriodKey(RetentionMode.Monthly, key) || isPeriodKey(RetentionMode.Weekly, key), {
-  message: "Invalid snapshot key",
+  error: "Invalid snapshot key",
 })
 
 const RestoreRequestSchema = z.object({

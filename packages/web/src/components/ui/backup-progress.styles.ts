@@ -2,6 +2,9 @@ const cardHeader = "flex flex-row items-center justify-between space-y-0 pb-2"
 const headerGroup = "flex items-center gap-2"
 const headerStats = "flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
 const archivingRow = "flex items-center gap-2 text-sm text-muted-foreground"
+const errorsList = "space-y-1"
+const errorItem = "flex items-start gap-2 text-xs text-red-500"
+const errorIcon = "mt-0.5 h-3.5 w-3.5 shrink-0"
 const progressTrack = "relative h-2 overflow-hidden rounded-full bg-muted"
 const progressBarBase = "h-full rounded-full transition-all duration-700 ease-out"
 const progressBarDone = "bg-blue-500"
@@ -22,6 +25,9 @@ export {
   headerGroup,
   headerStats,
   archivingRow,
+  errorsList,
+  errorItem,
+  errorIcon,
   progressTrack,
   progressBarBase,
   progressBarDone,

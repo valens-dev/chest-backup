@@ -9,7 +9,7 @@ import { formatSize, formatSpeed } from "@/lib/utils"
 import { DestinationType } from "@chest-backup/shared"
 import { DestRunStatus, RunPhase } from "@/types/backup"
 import type { StatusBadgeProps } from "@/types/ui"
-import { CheckCircle2, XCircle, Clock, Upload, SkipForward, HardDrive, Network, Sparkles } from "lucide-react"
+import { CheckCircle2, XCircle, Clock, Upload, SkipForward, HardDrive, Network, Sparkles, AlertTriangle } from "lucide-react"
 import * as styles from "./backup-progress.styles"
 
 const statusIcon = (status: DestRunStatus) => {
@@ -116,11 +116,22 @@ const BackupProgressCard = () => {
           )}
         </div>
 
-        {isActive && !display.archiveSize && (
+        {isActive && display.phase !== RunPhase.Uploading && !display.archiveSize && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={styles.archivingRow}>
             <Upload className="h-4 w-4 animate-float-up text-blue-500" />
             <span>{t("dashboard.archivingSources")}</span>
           </motion.div>
+        )}
+
+        {display.errors.length > 0 && (
+          <ul className={styles.errorsList}>
+            {display.errors.map((error, index) => (
+              <li key={`${error}-${String(index)}`} className={styles.errorItem}>
+                <AlertTriangle className={styles.errorIcon} />
+                <span className="break-words">{error}</span>
+              </li>
+            ))}
+          </ul>
         )}
 
         <div className="space-y-2">

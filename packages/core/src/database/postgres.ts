@@ -90,7 +90,7 @@ const dumpSinglePostgresSource = async (
   try {
     await dumpHostDatabase(
       `postgresql://${source.user}:${source.password}@${source.host}:${String(source.port)}/${source.database}`,
-      undefined,
+      source.database,
       outputPath,
     )
     return outputPath

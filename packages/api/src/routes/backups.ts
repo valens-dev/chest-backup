@@ -42,9 +42,8 @@ backups.get("/stats", (c) => {
 })
 
 backups.get("/progress", (c) => {
-  const active = getProgress()
-  if (!active) return c.json({ success: true, data: null })
-  return c.json({ success: true, data: active, lastFinished: getLastFinishedRun() })
+  const lastFinished = getLastFinishedRun()
+  return c.json({ success: true, data: getProgress() ?? lastFinished, lastFinished })
 })
 
 backups.get("/last", (c) => {
