@@ -15,9 +15,17 @@ const compareArrow = "h-4 w-4 shrink-0 text-muted-foreground"
 const monoHint = "mt-1 truncate font-mono text-[11px] text-muted-foreground"
 const monoValue = "break-all font-mono text-xs"
 const compareMeta = "mt-1 text-xs tabular-nums text-muted-foreground"
-const compareSkeletonValue = "mt-1 h-7 w-24"
-const compareSkeletonMeta = "mt-2 h-3 w-32"
-const compareSkeletonHint = "mt-2 h-3 w-3/4"
+const compareSkeletonLabel = "h-3 w-full"
+const compareSkeletonValue = "mt-2 h-7 w-full"
+const compareSkeletonMeta = "mt-2 h-3 w-full"
+const compareSkeletonHint = "mt-2 h-3 w-full"
+const compareSkeletonArrow = "h-4 w-4 shrink-0"
+const planSkeletonStatus = "h-4 w-32"
+const planSkeletonTable = "h-40 w-full"
+const planSkeletonField = "space-y-2"
+const planSkeletonFieldLabel = "h-4 w-24"
+const planSkeletonInput = "h-9 w-full"
+const planSkeletonHint = "h-3 w-full"
 const databaseStatus = "flex items-center gap-2"
 const tableSection = "space-y-2"
 const tableList = "max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2"
@@ -55,9 +63,17 @@ export {
   monoHint,
   monoValue,
   compareMeta,
+  compareSkeletonLabel,
   compareSkeletonValue,
   compareSkeletonMeta,
   compareSkeletonHint,
+  compareSkeletonArrow,
+  planSkeletonStatus,
+  planSkeletonTable,
+  planSkeletonField,
+  planSkeletonFieldLabel,
+  planSkeletonInput,
+  planSkeletonHint,
   databaseStatus,
   tableSection,
   tableList,

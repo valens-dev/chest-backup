@@ -26,12 +26,31 @@ const statusLabelKey: Record<RestoreDiffStatus, string> = {
   [RestoreDiffStatus.Conflict]: "restore.databaseStatusConflict",
 }
 
-const DatabaseCurrentSkeleton = () => (
-  <>
+const CompareBoxSkeleton = () => (
+  <div className={planStyles.compareBox}>
+    <Skeleton className={planStyles.compareSkeletonLabel} />
     <Skeleton className={planStyles.compareSkeletonValue} />
     <Skeleton className={planStyles.compareSkeletonMeta} />
     <Skeleton className={planStyles.compareSkeletonHint} />
-  </>
+  </div>
+)
+
+const DatabasePlanSkeleton = () => (
+  <div className={planStyles.databasePanel}>
+    <div className={planStyles.compareGrid}>
+      <CompareBoxSkeleton />
+      <Skeleton className={planStyles.compareSkeletonArrow} />
+      <CompareBoxSkeleton />
+    </div>
+    <Skeleton className={planStyles.planSkeletonStatus} />
+    <Skeleton className={planStyles.planSkeletonTable} />
+    <div className={planStyles.planSkeletonField}>
+      <Skeleton className={planStyles.planSkeletonFieldLabel} />
+      <Skeleton className={planStyles.planSkeletonInput} />
+      <Skeleton className={planStyles.planSkeletonHint} />
+    </div>
+    <Skeleton className={planStyles.planSkeletonHint} />
+  </div>
 )
 
 const DatabasePlan = () => {
@@ -42,6 +61,9 @@ const DatabasePlan = () => {
   if (!target) return <p className={styles.emptyText}>{t("restore.noDatabaseTargets")}</p>
 
   const dbPlan = page.plan?.database
+  const planMatchesTarget = dbPlan?.target.sourceId === target.sourceId
+  if (page.planLoading && !planMatchesTarget) return <DatabasePlanSkeleton />
+
   const dumpSize = formatSize(target.dumpSize)
   const currentExists = dbPlan?.currentExists === true
   const currentSize = currentExists ? formatSize(dbPlan.currentSize ?? 0) : t("restore.databaseMissing")
@@ -70,18 +92,16 @@ const DatabasePlan = () => {
           <p className={planStyles.monoHint}>{target.dumpPath}</p>
         </div>
         <ArrowRight className={planStyles.compareArrow} />
-        <div className={planStyles.compareBox}>
-          <p className={planStyles.compareLabel}>{t("restore.databaseCurrent")}</p>
-          {page.planLoading ? (
-            <DatabaseCurrentSkeleton />
-          ) : (
-            <>
-              <p className={planStyles.compareValue}>{currentValue}</p>
-              {currentDetail && <p className={planStyles.compareMeta}>{currentDetail}</p>}
-              <p className={planStyles.monoHint}>{dbPlan?.database ?? target.database ?? target.path}</p>
-            </>
-          )}
-        </div>
+        {page.planLoading ? (
+          <CompareBoxSkeleton />
+        ) : (
+          <div className={planStyles.compareBox}>
+            <p className={planStyles.compareLabel}>{t("restore.databaseCurrent")}</p>
+            <p className={planStyles.compareValue}>{currentValue}</p>
+            {currentDetail && <p className={planStyles.compareMeta}>{currentDetail}</p>}
+            <p className={planStyles.monoHint}>{dbPlan?.database ?? target.database ?? target.path}</p>
+          </div>
+        )}
       </div>
 
       {statusLabel && statusClassName && (
