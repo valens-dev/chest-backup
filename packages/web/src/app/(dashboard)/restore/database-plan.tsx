@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react"
 import { RestoreDiffStatus } from "@chest-backup/shared"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn, formatNumber, formatSize } from "@/lib/utils"
 import { DatabaseTableDiffList } from "./database-table-diff"
 import { useRestorePage } from "./restore-page-context"
@@ -24,6 +25,14 @@ const statusLabelKey: Record<RestoreDiffStatus, string> = {
   [RestoreDiffStatus.Same]: "restore.databaseStatusSame",
   [RestoreDiffStatus.Conflict]: "restore.databaseStatusConflict",
 }
+
+const DatabaseCurrentSkeleton = () => (
+  <>
+    <Skeleton className={planStyles.compareSkeletonValue} />
+    <Skeleton className={planStyles.compareSkeletonMeta} />
+    <Skeleton className={planStyles.compareSkeletonHint} />
+  </>
+)
 
 const DatabasePlan = () => {
   const { t } = useTranslation()
@@ -45,7 +54,7 @@ const DatabasePlan = () => {
       ? null
       : t("restore.databaseMeta", { tables: formatNumber(dbPlan.currentTableCount), rows: formatNumber(dbPlan.currentRowCount ?? 0) })
   const snapshotValue = snapshotMeta ?? dumpSize
-  const currentValue = !dbPlan ? t("common.loading") : currentExists ? (currentMeta ?? currentSize) : currentSize
+  const currentValue = currentExists ? (currentMeta ?? currentSize) : currentSize
   const snapshotDetail = snapshotMeta ? t("restore.databaseDumpSize", { size: dumpSize }) : null
   const currentDetail = currentMeta && currentExists ? t("restore.databaseStoredSize", { size: currentSize }) : null
   const statusLabel = dbPlan?.status ? t(statusLabelKey[dbPlan.status]) : null
@@ -63,9 +72,15 @@ const DatabasePlan = () => {
         <ArrowRight className={planStyles.compareArrow} />
         <div className={planStyles.compareBox}>
           <p className={planStyles.compareLabel}>{t("restore.databaseCurrent")}</p>
-          <p className={planStyles.compareValue}>{currentValue}</p>
-          {currentDetail && <p className={planStyles.compareMeta}>{currentDetail}</p>}
-          <p className={planStyles.monoHint}>{dbPlan?.database ?? target.database ?? target.path}</p>
+          {page.planLoading ? (
+            <DatabaseCurrentSkeleton />
+          ) : (
+            <>
+              <p className={planStyles.compareValue}>{currentValue}</p>
+              {currentDetail && <p className={planStyles.compareMeta}>{currentDetail}</p>}
+              <p className={planStyles.monoHint}>{dbPlan?.database ?? target.database ?? target.path}</p>
+            </>
+          )}
         </div>
       </div>
 

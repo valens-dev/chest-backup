@@ -15,6 +15,9 @@ const compareArrow = "h-4 w-4 shrink-0 text-muted-foreground"
 const monoHint = "mt-1 truncate font-mono text-[11px] text-muted-foreground"
 const monoValue = "break-all font-mono text-xs"
 const compareMeta = "mt-1 text-xs tabular-nums text-muted-foreground"
+const compareSkeletonValue = "mt-1 h-7 w-24"
+const compareSkeletonMeta = "mt-2 h-3 w-32"
+const compareSkeletonHint = "mt-2 h-3 w-3/4"
 const databaseStatus = "flex items-center gap-2"
 const tableSection = "space-y-2"
 const tableList = "max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2"
@@ -52,6 +55,9 @@ export {
   monoHint,
   monoValue,
   compareMeta,
+  compareSkeletonValue,
+  compareSkeletonMeta,
+  compareSkeletonHint,
   databaseStatus,
   tableSection,
   tableList,
