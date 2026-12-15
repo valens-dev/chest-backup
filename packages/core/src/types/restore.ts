@@ -47,8 +47,26 @@ type FileProgressReporter = (transferred: number, total: number) => number
 
 type FileRestoreHandler = (file: RestoreSnapshotFile, onFileProgress: FileProgressCallback) => Promise<FileOutcome>
 
-interface FileProgressArgs {
+interface RestoreProgressArgs {
   onProgress?: RestoreProgressCallback
+}
+
+interface RestoreFileArgs extends RestoreProgressArgs {
+  dest: Destination
+  periodKey: string
+  files: RestoreSnapshotFile[]
+}
+
+interface RestoreExecutionArgs extends RestoreFileArgs {
+  context: RestoreContext
+  signal: AbortSignal
+}
+
+interface RestoreHandlerBase extends RestoreExecutionArgs {
+  handler: FileRestoreHandler
+}
+
+interface FileProgressArgs extends RestoreProgressArgs {
   totals: ProgressTotals
   counts: RestoreCounters
   file: RestoreSnapshotFile
@@ -57,14 +75,8 @@ interface FileProgressArgs {
   total: number
 }
 
-interface RestoreRunArgs {
-  dest: Destination
-  periodKey: string
-  files: RestoreSnapshotFile[]
+interface RestoreRunArgs extends RestoreExecutionArgs {
   missing: string[]
-  context: RestoreContext
-  signal: AbortSignal
-  onProgress?: RestoreProgressCallback
 }
 
 interface FileSelection {
@@ -72,25 +84,15 @@ interface FileSelection {
   missing: string[]
 }
 
-interface RestoreHandlerArgs {
-  files: RestoreSnapshotFile[]
+interface RestoreHandlerArgs extends RestoreHandlerBase {
   missing: string[]
-  context: RestoreContext
-  signal: AbortSignal
-  handler: FileRestoreHandler
-  onProgress?: RestoreProgressCallback
 }
 
-interface ProcessFilesArgs {
-  files: RestoreSnapshotFile[]
-  context: RestoreContext
-  signal: AbortSignal
-  handler: FileRestoreHandler
+interface ProcessFilesArgs extends RestoreHandlerBase {
   totals: ProgressTotals
   counts: RestoreCounters
   results: RestoreFileResult[]
   startedAt: number
-  onProgress?: RestoreProgressCallback
 }
 
 type RestoreDriverArgs = Omit<RestoreRunArgs, "missing" | "signal" | "onProgress"> & {
@@ -107,12 +109,9 @@ interface DownloadedFile {
   size: number
 }
 
-interface RestorePlanInput {
+interface RestorePlanInput extends RestoreFileArgs {
   mode: RestoreMode
-  dest: Destination
-  periodKey: string
   sources: Source[]
-  files: RestoreSnapshotFile[]
   targetRoot: string
   sourceId?: string
   database?: string
@@ -123,18 +122,14 @@ interface PreparedSnapshotFile {
   tempDir: string | null
 }
 
-interface VolumeRestoreArgs {
-  dest: Destination
-  periodKey: string
+interface VolumeRestoreArgs extends RestoreFileArgs {
   source: Source
-  files: RestoreSnapshotFile[]
   selected?: string[]
   overwrite: boolean
   dryRun: boolean
   safetyBackup: boolean
   safetyDir: string
   controller: AbortController
-  onProgress?: RestoreProgressCallback
 }
 
 export type {

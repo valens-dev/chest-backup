@@ -1,38 +1,31 @@
 import type { ContainerVolume } from "@chest-backup/shared"
 
-interface PostgresFieldsProps {
+interface SourceFormFields {
   form: Record<string, unknown>
   update: (key: string, value: unknown) => void
+}
+
+interface ContainerListFields {
+  containers: string[]
+  containersLoading: boolean
+  containersError: string
+}
+
+interface ContainerVolumeListFields extends ContainerListFields {
+  volumes: ContainerVolume[]
+  volumesError: string
+}
+
+interface PostgresFieldsProps extends SourceFormFields {
   isContainer: boolean
 }
 
-interface SqliteFieldsProps {
-  form: Record<string, unknown>
-  update: (key: string, value: unknown) => void
-  containers: string[]
-  containersLoading: boolean
-  containersError: string
-}
+type SqliteFieldsProps = SourceFormFields & ContainerListFields
 
-interface ContainerVolumeFieldsProps {
-  form: Record<string, unknown>
-  update: (key: string, value: unknown) => void
-  containers: string[]
-  containersLoading: boolean
-  containersError: string
-  volumes: ContainerVolume[]
-  volumesError: string
-}
+type ContainerVolumeFieldsProps = SourceFormFields & ContainerVolumeListFields
 
-interface EditSourceFieldsProps {
+interface EditSourceFieldsProps extends SourceFormFields, ContainerVolumeListFields {
   type: string
-  form: Record<string, unknown>
-  update: (key: string, value: unknown) => void
-  containers: string[]
-  containersLoading: boolean
-  containersError: string
-  volumes: ContainerVolume[]
-  volumesError: string
 }
 
 interface ContainerSelectProps {

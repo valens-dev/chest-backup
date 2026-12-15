@@ -17,10 +17,7 @@ interface RetentionSettings {
   retentionMode: RetentionMode
 }
 
-interface RetentionUpdateData {
-  globalRetention: number
-  retentionMode: RetentionMode
-}
+type RetentionUpdateData = RetentionSettings
 
 interface DiscordNotification {
   webhookUrl: string
@@ -31,17 +28,13 @@ interface NotificationInfo {
   discord?: DiscordNotification
 }
 
-interface NotificationUpdateData {
-  discord?: DiscordNotification
-}
-
-interface ExcludeUpdateData {
-  patterns: string[]
-}
+type NotificationUpdateData = NotificationInfo
 
 interface ExcludeSettings {
   patterns: string[]
 }
+
+type ExcludeUpdateData = ExcludeSettings
 
 interface NotificationTestResult {
   success: boolean

@@ -44,46 +44,39 @@ interface RestoreRequest extends RestoreOptions {
   safetyBackup?: boolean
 }
 
-interface RestoreResult {
-  success: boolean
-  files: RestoreFileResult[]
+interface RestoreStats {
+  totalFiles: number
   restoredCount: number
   skippedCount: number
   failedCount: number
-  totalFiles: number
-  totalBytes: number
   restoredBytes: number
+}
+
+interface RestoreResult extends RestoreStats {
+  success: boolean
+  files: RestoreFileResult[]
+  totalBytes: number
   durationMs: number
   errors: string[]
 }
 
-interface RestoreProgressEvent {
+interface RestoreProgressEvent extends RestoreStats {
   phase: RestorePhase
-  totalFiles: number
   completedFiles: number
-  restoredCount: number
-  skippedCount: number
-  failedCount: number
-  restoredBytes: number
   currentPath?: string
   currentFileBytes: number
   currentFileTotal: number
   speed: number
 }
 
-interface RestoreJob {
+interface RestoreJob extends RestoreProgressEvent, Omit<RestoreRequest, "files"> {
   id: string
   status: RestoreStatus
-  phase: RestorePhase
   mode: RestoreMode
-  destinationId: string
   destinationName?: string
   destinationPath: string
   destinationType: DestinationType
-  periodKey: string
-  sourceId?: string
   sourceLabel?: string
-  database?: string
   targetRoot: string
   overwrite: boolean
   dryRun: boolean
@@ -91,17 +84,7 @@ interface RestoreJob {
   safetyPath?: string
   startedAt: string
   finishedAt?: string
-  totalFiles: number
-  completedFiles: number
-  restoredCount: number
-  skippedCount: number
-  failedCount: number
   totalBytes: number
-  restoredBytes: number
-  currentPath?: string
-  currentFileBytes: number
-  currentFileTotal: number
-  speed: number
   files: RestoreFileResult[]
   errors: string[]
   durationMs?: number

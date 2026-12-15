@@ -20,14 +20,24 @@ interface RestoreSnapshotCount {
 
 type RestoreModeMap = Partial<Record<string, RestoreMode>>
 
-interface RestorePageModelInput {
+interface RestoreFormFields {
   mode: RestoreMode
+  database: string
+  targetRoot: string
+  selected: Set<string>
+  currentDbTarget?: RestoreDatabaseTarget
+}
+
+interface RestoreSourceState {
+  destinations?: Destination[]
+  dbTargets: RestoreDatabaseTarget[]
+  volumeTargets: RestoreVolumeTarget[]
+  targets?: RestoreTargets
+}
+
+interface RestorePageModelInput extends RestoreFormFields {
   files?: RestoreSnapshotFile[]
   plan?: RestorePlan
-  selected: Set<string>
-  targetRoot: string
-  database: string
-  currentDbTarget?: RestoreDatabaseTarget
   currentVolumeTarget?: RestoreVolumeTarget
   activeJob?: RestoreJob | null
   startPending: boolean
@@ -45,14 +55,10 @@ interface RestorePageModel {
   confirmTarget: string
 }
 
-interface RestoreEffectsInput {
-  destinations?: Destination[]
-  dbTargets: RestoreDatabaseTarget[]
-  volumeTargets: RestoreVolumeTarget[]
+interface RestoreEffectsInput extends RestoreSourceState {
   currentDbTarget?: RestoreDatabaseTarget
   mode: RestoreMode
   sourceId: string | null
-  targets?: RestoreTargets
   setDestId: (destId: string | null) => void
   setPeriodKey: (periodKey: string | null) => void
   setSourceId: (sourceId: string | null) => void
@@ -60,15 +66,10 @@ interface RestoreEffectsInput {
   setMode: (mode: RestoreMode) => void
 }
 
-interface RestoreSubmitInput {
+interface RestoreSubmitInput extends RestoreFormFields {
   destId: string | null
   periodKey: string | null
-  mode: RestoreMode
   sourceId: string | null
-  database: string
-  targetRoot: string
-  selected: Set<string>
-  currentDbTarget?: RestoreDatabaseTarget
   overwrite: boolean
   dryRun: boolean
   safetyBackup: boolean
@@ -79,37 +80,22 @@ interface RestoreRequestInput extends Omit<RestoreSubmitInput, "destId" | "perio
   periodKey: string
 }
 
-interface RestorePageContextValue extends RestorePageModel {
-  destinations?: Destination[]
+interface RestorePageContextValue extends RestorePageModel, RestoreSubmitInput, RestoreSourceState {
   destLoading: boolean
   snapshots?: RestoreSnapshot[]
   snapLoading: boolean
   snapshotCount?: RestoreSnapshotCount
   files?: RestoreSnapshotFile[]
   filesLoading: boolean
-  targets?: RestoreTargets
   targetsLoading: boolean
   plan?: RestorePlan
   planLoading: boolean
   planError: Error | null
   activeJob?: RestoreJob | null
-  dbTargets: RestoreDatabaseTarget[]
-  volumeTargets: RestoreVolumeTarget[]
-  currentDbTarget?: RestoreDatabaseTarget
   currentVolumeTarget?: RestoreVolumeTarget
   dest?: Destination
   snapshot?: RestoreSnapshot
-  mode: RestoreMode
-  destId: string | null
-  periodKey: string | null
-  sourceId: string | null
-  database: string
-  targetRoot: string
-  overwrite: boolean
-  dryRun: boolean
-  safetyBackup: boolean
   search: string
-  selected: Set<string>
   expandedDirs: Set<string>
   startPending: boolean
   cancelPending: boolean

@@ -1,34 +1,34 @@
 import type { DestinationType } from "./enums"
 
-interface Source {
+interface EntityFields {
   id: string
-  type: "path" | "postgres" | "postgres-container" | "container-volume" | "sqlite" | "sqlite-container"
-  path?: string
-  isFile?: boolean
-  host?: string
-  port?: number
-  user?: string
-  password?: string
-  database?: string
-  containerName?: string
   name?: string
-  containers?: string[]
-  volumePath?: string
-  include?: string[]
-  dbPath?: string
   createdAt: string
   updatedAt: string
 }
 
-interface Destination {
-  id: string
-  type: DestinationType
-  name?: string
-  path: string
+interface ConnectionFields {
   host?: string
   port?: number
   user?: string
   password?: string
+}
+
+interface Source extends EntityFields, ConnectionFields {
+  type: "path" | "postgres" | "postgres-container" | "container-volume" | "sqlite" | "sqlite-container"
+  path?: string
+  isFile?: boolean
+  database?: string
+  containerName?: string
+  containers?: string[]
+  volumePath?: string
+  include?: string[]
+  dbPath?: string
+}
+
+interface Destination extends EntityFields, ConnectionFields {
+  type: DestinationType
+  path: string
   privateKey?: string
   region?: string
   accessKeyId?: string
@@ -36,8 +36,6 @@ interface Destination {
   parallel?: boolean
   timeout?: number
   skip?: boolean
-  createdAt: string
-  updatedAt: string
 }
 
 interface Schedule {
