@@ -28,8 +28,8 @@ const useRestorePageState = (): RestorePageContextValue => {
   const [sourceId, setSourceId] = useState<string | null>(null)
   const [database, setDatabase] = useState("")
   const [targetRoot, setTargetRoot] = useState("/")
-  const debouncedDatabase = useDebouncedValue(database, 400)
-  const debouncedTarget = useDebouncedValue(targetRoot, 400)
+  const [debouncedDatabase, flushDebouncedDatabase] = useDebouncedValue(database, 400)
+  const [debouncedTarget] = useDebouncedValue(targetRoot, 400)
   const [overwrite, setOverwrite] = useState(true)
   const [dryRun, setDryRun] = useState(false)
   const [safetyBackup, setSafetyBackup] = useState(true)
@@ -165,6 +165,10 @@ const useRestorePageState = (): RestorePageContextValue => {
     },
     onSourceChange: (value: string) => {
       setSourceId(value || null)
+      if (mode !== RestoreMode.Database) return
+      const nextDatabase = dbTargets.find((target) => target.sourceId === value)?.database ?? ""
+      setDatabase(nextDatabase)
+      flushDebouncedDatabase(nextDatabase)
     },
     onDatabaseChange: setDatabase,
     onTargetRootChange: setTargetRoot,

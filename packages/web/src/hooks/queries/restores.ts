@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { RestoreStatus, type RestorePlanRequest } from "@chest-backup/shared"
 import {
   fetchRestoreSnapshots,
@@ -46,6 +46,7 @@ const useRestorePlan = (request: RestorePlanRequest, enabled: boolean) =>
     queryFn: () => fetchRestorePlan(request),
     enabled,
     staleTime: 5_000,
+    placeholderData: keepPreviousData,
   })
 
 const useStartRestore = () => {

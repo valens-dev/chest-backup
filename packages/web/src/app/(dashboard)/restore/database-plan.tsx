@@ -29,8 +29,13 @@ const DatabasePlan = () => {
   const { t } = useTranslation()
   const page = useRestorePage()
   const target = page.currentDbTarget
+  if (page.targetsLoading) return <p className={styles.emptyText}>{t("common.loading")}</p>
+  if (!target) return <p className={styles.emptyText}>{t("restore.noDatabaseTargets")}</p>
+
   const dbPlan = page.plan?.database
-  const currentSize = dbPlan?.currentExists ? formatSize(dbPlan.currentSize ?? 0) : t("restore.databaseMissing")
+  const dumpSize = formatSize(target.dumpSize)
+  const currentExists = dbPlan?.currentExists === true
+  const currentSize = currentExists ? formatSize(dbPlan.currentSize ?? 0) : t("restore.databaseMissing")
   const snapshotMeta =
     dbPlan?.snapshotTableCount === null || dbPlan?.snapshotTableCount === undefined
       ? null
@@ -39,26 +44,27 @@ const DatabasePlan = () => {
     dbPlan?.currentTableCount === null || dbPlan?.currentTableCount === undefined
       ? null
       : t("restore.databaseMeta", { tables: formatNumber(dbPlan.currentTableCount), rows: formatNumber(dbPlan.currentRowCount ?? 0) })
+  const snapshotValue = snapshotMeta ?? dumpSize
+  const currentValue = !dbPlan ? t("common.loading") : currentExists ? (currentMeta ?? currentSize) : currentSize
+  const snapshotDetail = snapshotMeta ? t("restore.databaseDumpSize", { size: dumpSize }) : null
+  const currentDetail = currentMeta && currentExists ? t("restore.databaseStoredSize", { size: currentSize }) : null
   const statusLabel = dbPlan?.status ? t(statusLabelKey[dbPlan.status]) : null
   const statusClassName = dbPlan?.status ? cn(planStyles.diffChip, statusClass[dbPlan.status]) : null
-
-  if (page.targetsLoading) return <p className={styles.emptyText}>{t("common.loading")}</p>
-  if (!target) return <p className={styles.emptyText}>{t("restore.noDatabaseTargets")}</p>
 
   return (
     <div className={planStyles.databasePanel}>
       <div className={planStyles.compareGrid}>
         <div className={planStyles.compareBox}>
           <p className={planStyles.compareLabel}>{t("restore.databaseSnapshot")}</p>
-          <p className={planStyles.compareValue}>{formatSize(target.dumpSize)}</p>
-          {snapshotMeta && <p className={planStyles.compareMeta}>{snapshotMeta}</p>}
+          <p className={planStyles.compareValue}>{snapshotValue}</p>
+          {snapshotDetail && <p className={planStyles.compareMeta}>{snapshotDetail}</p>}
           <p className={planStyles.monoHint}>{target.dumpPath}</p>
         </div>
         <ArrowRight className={planStyles.compareArrow} />
         <div className={planStyles.compareBox}>
           <p className={planStyles.compareLabel}>{t("restore.databaseCurrent")}</p>
-          <p className={planStyles.compareValue}>{currentSize}</p>
-          {currentMeta && <p className={planStyles.compareMeta}>{currentMeta}</p>}
+          <p className={planStyles.compareValue}>{currentValue}</p>
+          {currentDetail && <p className={planStyles.compareMeta}>{currentDetail}</p>}
           <p className={planStyles.monoHint}>{dbPlan?.database ?? target.database ?? target.path}</p>
         </div>
       </div>
@@ -99,6 +105,7 @@ const DatabasePlan = () => {
       {page.planError && <p className={planStyles.errorHint}>{page.planError.message}</p>}
       {dbPlan?.snapshotNote && <p className={styles.fieldHint}>{t("restore.databaseSnapshotNote", { note: dbPlan.snapshotNote })}</p>}
       {dbPlan?.currentNote && <p className={styles.fieldHint}>{t("restore.databaseNote", { note: dbPlan.currentNote })}</p>}
+      <p className={styles.fieldHint}>{t("restore.databaseSizeHint")}</p>
       <p className={planStyles.warningNote}>{t("restore.databaseWarning")}</p>
     </div>
   )
