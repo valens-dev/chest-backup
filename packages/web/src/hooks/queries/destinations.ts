@@ -9,7 +9,7 @@ import {
   createDestination,
   updateDestination,
   deleteDestination,
-} from "@/lib/api-client"
+} from "@/lib/api/destinations"
 
 const useDestinations = () =>
   useQuery<Destination[]>({ queryKey: ["destinations"], queryFn: fetchDestinations })

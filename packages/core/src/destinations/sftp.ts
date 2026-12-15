@@ -1,4 +1,4 @@
-import SFTPClient from "ssh2-sftp-client"
+import SFTPClient, { type SftpConnectConfig } from "ssh2-sftp-client"
 import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import type { Destination } from "../types/config"
@@ -27,7 +27,7 @@ const sftpFs = (sftp: SFTPClient): RemoteFs => ({
 })
 
 const connectClient = async (sftp: SFTPClient, dest: Destination): Promise<void> => {
-  const config: SFTPClient.ConnectOptions = {
+  const config: SftpConnectConfig = {
     host: dest.host,
     port: dest.port ?? 22,
     username: dest.user,

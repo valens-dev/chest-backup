@@ -5,15 +5,8 @@ import type { BackupRunProgress } from "@/types/backup"
 import { RunPhase } from "@/types/backup"
 import { isActiveRunPhase, isTerminalRunPhase } from "@/lib/run-phase"
 import { invalidateRunQueries } from "@/lib/query-keys"
-import {
-  fetchBackups,
-  fetchBackupStats,
-  fetchBackupProgress,
-  triggerBackup,
-  fetchLogs,
-  fetchLogStats,
-  clearStoredLogs,
-} from "@/lib/api-client"
+import { fetchBackups, fetchBackupStats, fetchBackupProgress, triggerBackup } from "@/lib/api/backups"
+import { fetchLogs, fetchLogStats, clearStoredLogs } from "@/lib/api/logs"
 import type { RunQuery, LogQuery } from "@/types/api"
 
 const IDLE_REFETCH_MS = 10_000

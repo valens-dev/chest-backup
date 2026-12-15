@@ -15,6 +15,12 @@ const fileName = "min-w-0 flex-1 truncate font-mono text-xs"
 const fileSize = "shrink-0 text-xs text-muted-foreground"
 const count = "shrink-0 text-xs text-muted-foreground"
 const empty = "py-8 text-center text-sm text-muted-foreground"
+const diffBadge = "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+const diffNew = "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+const diffChanged = "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+const diffSame = "bg-muted text-muted-foreground"
+const diffConflict = "bg-destructive/15 text-destructive"
+const fileCurrentSize = "shrink-0 text-xs text-muted-foreground line-through"
 
 export {
   tree,
@@ -34,4 +40,10 @@ export {
   fileSize,
   count,
   empty,
+  diffBadge,
+  diffNew,
+  diffChanged,
+  diffSame,
+  diffConflict,
+  fileCurrentSize,
 }

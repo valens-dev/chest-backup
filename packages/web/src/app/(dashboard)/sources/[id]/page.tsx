@@ -8,7 +8,7 @@ import { Select } from "@/components/ui/select"
 import { Header } from "@/components/layout/header"
 import { EditSourceFields } from "@/components/sources/fields/edit-source-fields"
 import { useSource, useUpdateSource } from "@/hooks/queries/sources"
-import { isDuplicateSourceError } from "@/lib/api-client"
+import { isDuplicateSourceError } from "@/lib/api/core"
 import { useDockerContainers } from "@/hooks/use-docker-containers"
 import { useContainerVolumes } from "@/hooks/use-container-volumes"
 import { getSourceTypeDefault, parseIncludePatterns, SourceType } from "@/lib/sources"
@@ -58,7 +58,8 @@ const buildUpdateBody = (type: string, form: Record<string, unknown>): Record<st
 const SourceEditPage = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { id } = useParams<{ id: string }>() as { id: string }
+  const params = useParams()
+  const id = params.id ?? ""
 
   const { data: source, isLoading } = useSource(id)
   const updateMutation = useUpdateSource()

@@ -1,33 +1,80 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { createContext, useContext, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronRight, Folder, FolderOpen, File as FileIcon } from "lucide-react"
+import { RestoreDiffStatus } from "@chest-backup/shared"
 import { buildTree, collectPaths } from "@/lib/restore-tree"
-import type { FileTreeProps, TreeNode, TreeFileNode, FileRowProps, DirRowProps, TreeItemProps } from "@/types/restore"
+import type { FileRowProps, DirRowProps, TreeItemProps, TreeFileNode, TreeNode, FileTreeContextValue } from "@/types/file-tree"
 import { formatNumber, formatSize, cn } from "@/lib/utils"
 import * as styles from "./file-tree.styles"
+
+const FileTreeContext = createContext<FileTreeContextValue | null>(null)
+
+const diffClass = {
+  [RestoreDiffStatus.New]: styles.diffNew,
+  [RestoreDiffStatus.Changed]: styles.diffChanged,
+  [RestoreDiffStatus.Same]: styles.diffSame,
+  [RestoreDiffStatus.Conflict]: styles.diffConflict,
+}
+
+const diffLabelKey = {
+  [RestoreDiffStatus.New]: "restore.diffNew",
+  [RestoreDiffStatus.Changed]: "restore.diffChanged",
+  [RestoreDiffStatus.Same]: "restore.diffSame",
+  [RestoreDiffStatus.Conflict]: "restore.diffConflict",
+}
 
 const matchesSearch = (node: TreeNode | TreeFileNode, needle: string): boolean => node.name.toLowerCase().includes(needle)
 
 const nodeMatches = (node: TreeNode, needle: string): boolean =>
   matchesSearch(node, needle) || node.files.some((f) => matchesSearch(f, needle)) || node.children.some((child) => nodeMatches(child, needle))
 
-const FileRow = ({ file, selected, onToggle }: FileRowProps) => (
-  <label className={cn(styles.row, styles.fileRow, selected && styles.rowSelected)}>
-    <input type="checkbox" data-file-checkbox className={styles.checkbox} checked={selected} onChange={onToggle} />
-    <FileIcon className={styles.fileIcon} />
-    <span className={styles.fileName}>{file.name}</span>
-    <span className={styles.fileSize}>{formatSize(file.size)}</span>
-  </label>
-)
+const useFileTree = (): FileTreeContextValue => {
+  const context = useContext(FileTreeContext)
+  if (!context) throw new Error("File tree components must be used within FileTreeContext")
+  return context
+}
 
-const DirRow = ({ node, expanded, selectionState, onToggleExpand, onToggleDir }: DirRowProps) => {
+const FileRow = ({ file }: FileRowProps) => {
   const { t } = useTranslation()
+  const page = useFileTree()
+  const diff = page.diff?.[file.path]
+
+  return (
+    <label className={cn(styles.row, styles.fileRow, page.selected.has(file.path) && styles.rowSelected)} title={diff?.target} data-path={file.path}>
+      <input
+        type="checkbox"
+        data-file-checkbox
+        className={styles.checkbox}
+        checked={page.selected.has(file.path)}
+        onChange={() => {
+          page.onTogglePath(file.path)
+        }}
+      />
+      <FileIcon className={styles.fileIcon} />
+      <span className={styles.fileName}>{file.name}</span>
+      {diff && <span className={cn(styles.diffBadge, diffClass[diff.status])}>{t(diffLabelKey[diff.status])}</span>}
+      {diff?.status === RestoreDiffStatus.Changed && diff.currentSize !== null && <span className={styles.fileCurrentSize}>{formatSize(diff.currentSize)}</span>}
+      <span className={styles.fileSize}>{formatSize(file.size)}</span>
+    </label>
+  )
+}
+
+const DirRow = ({ node, expanded, selectionState }: DirRowProps) => {
+  const { t } = useTranslation()
+  const page = useFileTree()
 
   return (
     <div className={cn(styles.row, styles.dirRow)}>
-      <button type="button" className={styles.chevronBtn} onClick={onToggleExpand} aria-label={t(expanded ? "common.collapse" : "common.expand")}>
+      <button
+        type="button"
+        className={styles.chevronBtn}
+        onClick={() => {
+          page.onToggleExpand(node.path)
+        }}
+        aria-label={t(expanded ? "common.collapse" : "common.expand")}
+      >
         <ChevronRight className={cn(styles.chevron, expanded && styles.chevronOpen)} />
       </button>
       <input
@@ -37,7 +84,11 @@ const DirRow = ({ node, expanded, selectionState, onToggleExpand, onToggleDir }:
         ref={(el) => {
           if (el) el.indeterminate = selectionState === "some"
         }}
-        onChange={onToggleDir}
+        onChange={() => {
+          const paths: string[] = []
+          collectPaths(node, paths)
+          page.onToggleMany(paths, selectionState !== "all")
+        }}
       />
       {expanded ? <FolderOpen className={styles.dirIcon} /> : <Folder className={styles.dirIcon} />}
       <span className={styles.dirName}>{node.name}</span>
@@ -46,55 +97,27 @@ const DirRow = ({ node, expanded, selectionState, onToggleExpand, onToggleDir }:
   )
 }
 
-const TreeItem = ({ node, depth, expandedDirs, selected, needle, onToggleExpand, onTogglePath, onToggleMany }: TreeItemProps) => {
-  const isExpanded = expandedDirs.has(node.path)
-  const visibleChildren = needle ? node.children.filter((child) => nodeMatches(child, needle)) : node.children
-  const visibleFiles = needle ? node.files.filter((f) => matchesSearch(f, needle)) : node.files
+const TreeItem = ({ node, depth }: TreeItemProps) => {
+  const page = useFileTree()
+  const isExpanded = page.expandedDirs.has(node.path)
+  const visibleChildren = page.needle ? node.children.filter((child) => nodeMatches(child, page.needle)) : node.children
+  const visibleFiles = page.needle ? node.files.filter((f) => matchesSearch(f, page.needle)) : node.files
 
   const allPaths: string[] = []
   collectPaths(node, allPaths)
-  const selectedCount = allPaths.filter((p) => selected.has(p)).length
+  const selectedCount = allPaths.filter((path) => page.selected.has(path)).length
   const selectionState: "none" | "some" | "all" = selectedCount === 0 ? "none" : selectedCount === allPaths.length ? "all" : "some"
-
-  const toggleDir = (): void => {
-    onToggleMany(allPaths, selectionState !== "all")
-  }
 
   return (
     <div>
-      <DirRow
-        node={node}
-        expanded={isExpanded || !!needle}
-        selectionState={selectionState}
-        onToggleExpand={() => {
-          onToggleExpand(node.path)
-        }}
-        onToggleDir={toggleDir}
-      />
-      {(isExpanded || !!needle) && (
+      <DirRow node={node} expanded={isExpanded || !!page.needle} selectionState={selectionState} />
+      {(isExpanded || !!page.needle) && (
         <div className={styles.children}>
           {visibleFiles.map((file) => (
-            <FileRow
-              key={file.path}
-              file={file}
-              selected={selected.has(file.path)}
-              onToggle={() => {
-                onTogglePath(file.path)
-              }}
-            />
+            <FileRow key={file.path} file={file} />
           ))}
           {visibleChildren.map((child) => (
-            <TreeItem
-              key={child.path}
-              node={child}
-              depth={depth + 1}
-              expandedDirs={expandedDirs}
-              selected={selected}
-              needle={needle}
-              onToggleExpand={onToggleExpand}
-              onTogglePath={onTogglePath}
-              onToggleMany={onToggleMany}
-            />
+            <TreeItem key={child.path} node={child} depth={depth + 1} />
           ))}
         </div>
       )}
@@ -102,52 +125,22 @@ const TreeItem = ({ node, depth, expandedDirs, selected, needle, onToggleExpand,
   )
 }
 
-const FileTree = ({ files, search, selected, onTogglePath, onToggleMany }: FileTreeProps) => {
+const FileTree = () => {
   const { t } = useTranslation()
-  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set())
-
-  const tree = useMemo(() => buildTree(files), [files])
-  const needle = search.trim().toLowerCase()
-
-  const toggleExpand = (path: string): void => {
-    setExpandedDirs((prev) => {
-      const next = new Set(prev)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-  }
-
-  const rootChildren = tree.children
+  const page = useFileTree()
+  const tree = useMemo(() => buildTree(page.files), [page.files])
 
   return (
     <div className={styles.tree}>
-      {rootChildren.map((child) => (
-        <TreeItem
-          key={child.path}
-          node={child}
-          depth={0}
-          expandedDirs={expandedDirs}
-          selected={selected}
-          needle={needle}
-          onToggleExpand={toggleExpand}
-          onTogglePath={onTogglePath}
-          onToggleMany={onToggleMany}
-        />
+      {tree.children.map((child) => (
+        <TreeItem key={child.path} node={child} depth={0} />
       ))}
       {tree.files.map((file) => (
-        <FileRow
-          key={file.path}
-          file={file}
-          selected={selected.has(file.path)}
-          onToggle={() => {
-            onTogglePath(file.path)
-          }}
-        />
+        <FileRow key={file.path} file={file} />
       ))}
-      {rootChildren.length === 0 && tree.files.length === 0 && <p className={styles.empty}>{t("restore.noFiles")}</p>}
+      {tree.children.length === 0 && tree.files.length === 0 && <p className={styles.empty}>{t("restore.noFiles")}</p>}
     </div>
   )
 }
 
-export { FileTree }
+export { FileTree, FileTreeContext }

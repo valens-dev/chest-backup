@@ -1,27 +1,37 @@
 import { $ } from "bun"
 import { logger } from "../utils/logger"
 
+const runContainerAction = async (name: string, action: string, done: string): Promise<void> => {
+  try {
+    await $`docker ${action} ${name}`.quiet()
+    logger.info({ container: name }, `container ${done}`)
+  } catch (err) {
+    logger.error({ container: name, err }, `failed to ${action} container`)
+    throw err
+  }
+}
+
 const stopContainers = async (names: string[]): Promise<void> => {
+
   for (const name of names) {
-    try {
-      await $`docker stop ${name}`.quiet()
-      logger.info({ container: name }, "container stopped")
-    } catch (err) {
-      logger.error({ container: name, err }, "failed to stop container")
-      throw err
-    }
+    await runContainerAction(name, "stop", "stopped")
   }
 }
 
 const startContainers = async (names: string[]): Promise<void> => {
+
   for (const name of names) {
-    try {
-      await $`docker start ${name}`.quiet()
-      logger.info({ container: name }, "container started")
-    } catch (err) {
-      logger.error({ container: name, err }, "failed to start container")
-      throw err
-    }
+    await runContainerAction(name, "start", "started")
+  }
+}
+
+const isContainerRunning = async (name: string): Promise<boolean> => {
+  try {
+    const result = await $`docker inspect -f {{.State.Running}} ${name}`.quiet().text()
+    return result.trim() === "true"
+  } catch (err) {
+    logger.debug({ container: name, err }, "failed to inspect container state")
+    return false
   }
 }
 
@@ -52,4 +62,4 @@ const startBackupContainers = async (containers: string[] | undefined, errors: s
   }
 }
 
-export { stopContainers, startContainers, ensureContainersStarted, stopBackupContainers, startBackupContainers }
+export { stopContainers, startContainers, isContainerRunning, ensureContainersStarted, stopBackupContainers, startBackupContainers }

@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process"
 import { expect, type BrowserContext, type Page } from "@playwright/test"
+import type { RestoreJobStartResponse, RestoreJobStatusResponse } from "./types"
 
 const S3_LIST_SCRIPT = `
 import { S3Client, ListObjectsV2Command } from "@aws-sdk/client-s3";
@@ -15,6 +16,15 @@ console.log(String((result.Contents ?? []).length));
 
 const dockerExec = (container: string, cmd: string): string =>
   execSync(`docker exec ${container} ${cmd}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+
+const safeDockerExec = (container: string, cmd: string): string => {
+  try {
+    return dockerExec(container, cmd)
+  } catch (err) {
+    console.warn("docker exec failed during polling", container, cmd, err)
+    return ""
+  }
+}
 
 const s3ListCount = async (): Promise<number> => {
   try {
@@ -53,6 +63,7 @@ const addDestination = async (page: Page, fill: (page: Page) => Promise<void>): 
 }
 
 const waitForFiles = async (container: string, path: string): Promise<number> => {
+
   for (let i = 0; i < 30; i++) {
     const count = Number(dockerExec(container, `find ${path} -type f | wc -l`))
     if (count >= 2) return count
@@ -63,6 +74,7 @@ const waitForFiles = async (container: string, path: string): Promise<number> =>
 
 const destIdByName = async (page: Page, name: string): Promise<string> => {
   const options = page.locator("#restore-dest option")
+
   for (let i = 0; i < (await options.count()); i++) {
     if ((await options.nth(i).textContent())?.includes(name)) return (await options.nth(i).getAttribute("value")) ?? ""
   }
@@ -70,6 +82,7 @@ const destIdByName = async (page: Page, name: string): Promise<string> => {
 }
 
 const waitForRestoredFile = async (container: string, path: string): Promise<number> => {
+
   for (let i = 0; i < 30; i++) {
     const count = Number(dockerExec(container, `find ${path} -type f | wc -l`))
     if (count > 0) return count
@@ -78,26 +91,82 @@ const waitForRestoredFile = async (container: string, path: string): Promise<num
   return 0
 }
 
+const openRestoreSnapshot = async (page: Page, destName: string): Promise<string> => {
+  await page.goto("/restore")
+  const destId = await destIdByName(page, destName)
+  await page.locator("#restore-dest").selectOption(destId)
+  await expect(page.locator('#restore-snapshot option:not([value=""])')).toHaveCount(1, { timeout: 60_000 })
+  const snapshotValue = (await page.locator('#restore-snapshot option:not([value=""])').getAttribute("value")) ?? ""
+  await page.locator("#restore-snapshot").selectOption(snapshotValue)
+  return snapshotValue
+}
+
+const triggerRestore = async (page: Page): Promise<string> => {
+  await expect(page.getByRole("button", { name: /^Restore/ }).first()).toBeEnabled({ timeout: 60_000 })
+  const responsePromise = page.waitForResponse(
+    (response) => response.url().endsWith("/api/restores") && response.request().method() === "POST",
+  )
+  await page.getByRole("button", { name: /^Restore/ }).first().click()
+  await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click()
+  const response = await responsePromise
+  const body = (await response.json()) as RestoreJobStartResponse
+  return body.data?.id ?? ""
+}
+
+const waitForRestoreJob = async (page: Page, jobId: string): Promise<void> => {
+  await expect
+    .poll(
+      async () => {
+        const body = await page.evaluate(async (id) => {
+          const response = await fetch(`/api/restores/jobs/${id}`)
+          return (await response.json()) as RestoreJobStatusResponse
+        }, jobId)
+        return body.data?.status ?? "unknown"
+      },
+      { timeout: 180_000, intervals: [1_000] },
+    )
+    .not.toBe("running")
+}
+
+const selectRestoreSource = async (page: Page, text: string): Promise<void> => {
+  const options = page.locator("#restore-source option")
+  await expect(options.nth(1)).toHaveCount(1, { timeout: 60_000 })
+  const option = options.filter({ hasText: text }).first()
+  await expect(option).toHaveCount(1, { timeout: 60_000 })
+  await page.locator("#restore-source").selectOption((await option.getAttribute("value")) ?? "")
+}
+
 const restoreFromDestination = async (context: BrowserContext, destName: string, targetPath: string): Promise<void> => {
   const page = await context.newPage()
   try {
-    await page.goto("/restore")
-    const destId = await destIdByName(page, destName)
-    await page.locator("#restore-dest").selectOption(destId)
-    await expect(page.locator('#restore-snapshot option:not([value=""])')).toHaveCount(1, { timeout: 60_000 })
-    const snapshotValue = (await page.locator('#restore-snapshot option:not([value=""])').getAttribute("value")) ?? ""
-    await page.locator("#restore-snapshot").selectOption(snapshotValue)
+    await openRestoreSnapshot(page, destName)
 
     await page.getByPlaceholder("Search files…").fill("hostname")
     await expect(page.locator("[data-file-checkbox]")).toHaveCount(1, { timeout: 60_000 })
     await page.locator("[data-file-checkbox]").first().check()
 
     await page.locator("#restore-target").fill(targetPath)
-    await page.getByRole("button", { name: /^Restore/ }).first().click()
-    await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click()
+    const jobId = await triggerRestore(page)
+    await waitForRestoreJob(page, jobId)
   } finally {
     await page.close()
   }
 }
 
-export { dockerExec, s3ListCount, selectType, groupInput, addSource, addDestination, waitForFiles, destIdByName, waitForRestoredFile, restoreFromDestination }
+export {
+  dockerExec,
+  safeDockerExec,
+  s3ListCount,
+  selectType,
+  groupInput,
+  addSource,
+  addDestination,
+  waitForFiles,
+  destIdByName,
+  waitForRestoredFile,
+  openRestoreSnapshot,
+  triggerRestore,
+  waitForRestoreJob,
+  selectRestoreSource,
+  restoreFromDestination,
+}

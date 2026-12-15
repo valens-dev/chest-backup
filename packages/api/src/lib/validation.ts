@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { DestinationType } from "@chest-backup/shared"
+import { DATABASE_NAME_PATTERN, DestinationType, RestoreMode } from "@chest-backup/shared"
 import { isPeriodKey } from "@core/backup/periods"
 import { RetentionMode } from "@core/types/config"
 
@@ -108,13 +108,19 @@ const SnapshotKeySchema = z.string().refine((key) => isPeriodKey(RetentionMode.M
   error: "Invalid snapshot key",
 })
 
+const DatabaseNameSchema = z.string().trim().regex(DATABASE_NAME_PATTERN, "Invalid database name")
+
 const RestoreRequestSchema = z.object({
   destinationId: z.string().min(1, "Destination is required"),
   periodKey: SnapshotKeySchema,
+  mode: z.enum(RestoreMode).default(RestoreMode.Files),
   files: z.array(z.string().min(1)).optional(),
+  sourceId: z.string().min(1).optional(),
+  database: DatabaseNameSchema.optional(),
   targetRoot: z.string().optional(),
   overwrite: z.boolean().optional().default(true),
   dryRun: z.boolean().optional().default(false),
+  safetyBackup: z.boolean().optional().default(true),
 })
 
 export {

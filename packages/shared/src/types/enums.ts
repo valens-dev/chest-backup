@@ -31,6 +31,26 @@ enum LogLevel {
   Fatal = "fatal",
 }
 
+enum RestoreMode {
+  Files = "files",
+  Database = "database",
+  Volume = "volume",
+}
+
+enum RestoreDiffStatus {
+  New = "new",
+  Changed = "changed",
+  Same = "same",
+  Conflict = "conflict",
+}
+
+enum RestoreDatabaseTableStatus {
+  New = "new",
+  Removed = "removed",
+  Changed = "changed",
+  Same = "same",
+}
+
 enum RestoreStatus {
   Running = "running",
   Success = "success",
@@ -66,6 +86,9 @@ export {
   RunStatus,
   RunTrigger,
   LogLevel,
+  RestoreMode,
+  RestoreDiffStatus,
+  RestoreDatabaseTableStatus,
   RestoreStatus,
   RestorePhase,
   RestoreFileStatus,

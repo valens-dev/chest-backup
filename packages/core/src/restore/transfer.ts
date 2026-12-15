@@ -19,7 +19,8 @@ const isSafeRelative = (path: string): boolean =>
 const targetPathFor = (root: string, relative: string): string => {
   if (!isSafeRelative(relative)) throw new Error(`Unsafe snapshot path: ${relative}`)
   const target = resolve(root, ...relative.split("/"))
-  if (target !== root && !target.startsWith(`${root}${sep}`)) throw new Error(`Path escapes restore root: ${relative}`)
+  const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`
+  if (target !== root && !target.startsWith(rootPrefix)) throw new Error(`Path escapes restore root: ${relative}`)
   return target
 }
 

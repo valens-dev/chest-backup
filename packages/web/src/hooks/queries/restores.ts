@@ -1,14 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { RestoreStatus } from "@chest-backup/shared"
+import { RestoreStatus, type RestorePlanRequest } from "@chest-backup/shared"
 import {
   fetchRestoreSnapshots,
   fetchRestoreSnapshotCount,
   fetchRestoreSnapshotFiles,
+  fetchRestoreTargets,
+  fetchRestorePlan,
   startRestore,
   cancelRestore,
   fetchRestoreJob,
   fetchActiveRestore,
-} from "@/lib/api-client"
+} from "@/lib/api/restores"
 
 const useRestoreSnapshots = (destinationId: string | null) =>
   useQuery({
@@ -29,6 +31,21 @@ const useRestoreSnapshotFiles = (destinationId: string | null, periodKey: string
     queryKey: ["restore-snapshot-files", destinationId, periodKey],
     queryFn: () => fetchRestoreSnapshotFiles(destinationId ?? "", periodKey ?? ""),
     enabled: !!destinationId && !!periodKey,
+  })
+
+const useRestoreTargets = (destinationId: string | null, periodKey: string | null) =>
+  useQuery({
+    queryKey: ["restore-targets", destinationId, periodKey],
+    queryFn: () => fetchRestoreTargets(destinationId ?? "", periodKey ?? ""),
+    enabled: !!destinationId && !!periodKey,
+  })
+
+const useRestorePlan = (request: RestorePlanRequest, enabled: boolean) =>
+  useQuery({
+    queryKey: ["restore-plan", request],
+    queryFn: () => fetchRestorePlan(request),
+    enabled,
+    staleTime: 5_000,
   })
 
 const useStartRestore = () => {
@@ -74,4 +91,14 @@ const useActiveRestore = () =>
     },
   })
 
-export { useRestoreSnapshots, useRestoreSnapshotCount, useRestoreSnapshotFiles, useStartRestore, useCancelRestore, useRestoreJob, useActiveRestore }
+export {
+  useRestoreSnapshots,
+  useRestoreSnapshotCount,
+  useRestoreSnapshotFiles,
+  useRestoreTargets,
+  useRestorePlan,
+  useStartRestore,
+  useCancelRestore,
+  useRestoreJob,
+  useActiveRestore,
+}

@@ -1,4 +1,12 @@
-import type { RestoreFileResult, RestoreProgressEvent, RestoreResult, RestoreSnapshotFile } from "@chest-backup/shared"
+import type {
+  RestoreDiffStatus,
+  RestoreFileResult,
+  RestoreMode,
+  RestoreProgressEvent,
+  RestoreResult,
+  RestoreSnapshotFile,
+  Source,
+} from "@chest-backup/shared"
 import type { Destination } from "./config"
 
 interface RestoreContext {
@@ -89,6 +97,46 @@ type RestoreDriverArgs = Omit<RestoreRunArgs, "missing" | "signal" | "onProgress
   restoreWithHandler: (handler: FileRestoreHandler) => Promise<RestoreResult>
 }
 
+interface TargetClassification {
+  currentSize: number | null
+  status: RestoreDiffStatus
+}
+
+interface DownloadedFile {
+  target: string
+  size: number
+}
+
+interface RestorePlanInput {
+  mode: RestoreMode
+  dest: Destination
+  periodKey: string
+  sources: Source[]
+  files: RestoreSnapshotFile[]
+  targetRoot: string
+  sourceId?: string
+  database?: string
+}
+
+interface PreparedSnapshotFile {
+  path: string
+  tempDir: string | null
+}
+
+interface VolumeRestoreArgs {
+  dest: Destination
+  periodKey: string
+  source: Source
+  files: RestoreSnapshotFile[]
+  selected?: string[]
+  overwrite: boolean
+  dryRun: boolean
+  safetyBackup: boolean
+  safetyDir: string
+  controller: AbortController
+  onProgress?: RestoreProgressCallback
+}
+
 export type {
   RestoreContext,
   FileOutcome,
@@ -105,4 +153,9 @@ export type {
   FileSelection,
   RestoreHandlerArgs,
   RestoreDriverArgs,
+  TargetClassification,
+  DownloadedFile,
+  RestorePlanInput,
+  PreparedSnapshotFile,
+  VolumeRestoreArgs,
 }

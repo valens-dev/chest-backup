@@ -1,3 +1,5 @@
+type MutationBody = Record<string, unknown>
+
 interface SourceMutationData {
   id: string
   data: Record<string, unknown>
@@ -41,7 +43,13 @@ interface ExcludeSettings {
   patterns: string[]
 }
 
+interface NotificationTestResult {
+  success: boolean
+  message: string
+}
+
 export type {
+  MutationBody,
   SourceMutationData,
   ScheduleUpdateData,
   RetentionMode,
@@ -52,4 +60,5 @@ export type {
   NotificationUpdateData,
   ExcludeUpdateData,
   ExcludeSettings,
+  NotificationTestResult,
 }

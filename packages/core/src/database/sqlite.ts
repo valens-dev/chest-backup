@@ -23,13 +23,13 @@ const dumpSqliteDatabase = async (dbPath: string, outputPath: string): Promise<v
   logger.info({ outputPath }, "sqlite database backup completed")
 }
 
-const dumpName = (source: SqliteSource | SqliteContainerSource): string => {
+const sqliteDumpName = (source: SqliteSource | SqliteContainerSource): string => {
   if (source.type === "sqlite-container") return `sqlite-backup-${slugify(`${source.containerName}-${basename(source.dbPath)}`, "database")}`
   return `sqlite-backup-${slugify(`${parentSlug(source.path)}-${basename(source.path)}`, "database")}`
 }
 
 const dumpSingleSqliteSource = async (source: SqliteSource, tempFiles: string[], tempDir: string, errors: string[]): Promise<string | null> => {
-  const outputPath = join(tempDir, dumpName(source))
+  const outputPath = join(tempDir, sqliteDumpName(source))
   tempFiles.push(outputPath)
   try {
     await dumpSqliteDatabase(source.path, outputPath)
@@ -77,7 +77,7 @@ const dumpSingleSqliteContainerSource = async (
   tempDir: string,
   errors: string[],
 ): Promise<string | null> => {
-  const outputPath = join(tempDir, dumpName(source))
+  const outputPath = join(tempDir, sqliteDumpName(source))
   tempFiles.push(outputPath)
   try {
     await dumpSqliteContainerDatabase(source.containerName, source.dbPath, outputPath)
@@ -98,4 +98,4 @@ const dumpSqliteContainerSources = async (sources: Source[], tempFiles: string[]
   return results.filter((r): r is string => r !== null)
 }
 
-export { dumpSqliteDatabase, dumpSqliteSources, dumpSqliteContainerDatabase, dumpSqliteContainerSources }
+export { dumpSqliteDatabase, dumpSqliteSources, dumpSqliteContainerDatabase, dumpSqliteContainerSources, sqliteDumpName, getSqlite3Path }

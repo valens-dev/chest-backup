@@ -10,6 +10,10 @@ const resolveAppUrl = (): string => {
 
 export default defineConfig({
   testDir: "./tests",
+  projects: [
+    { name: "ui", testMatch: "**/ui.spec.ts" },
+    { name: "restore", testMatch: "**/restore.spec.ts", dependencies: ["ui"] },
+  ],
   timeout: 300_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,

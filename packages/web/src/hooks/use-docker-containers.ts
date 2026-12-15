@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { useTranslation } from "react-i18next"
-import { fetchDockerContainers } from "@/lib/api-client"
+import { fetchDockerContainers } from "@/lib/api/sources"
 
 const useDockerContainers = (enabled = true) => {
   const { t } = useTranslation()

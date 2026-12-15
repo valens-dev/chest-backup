@@ -1,5 +1,14 @@
-import type { LogLevel, RunSort, RunStatus, RunTrigger } from "@chest-backup/shared"
-import type { ResourceUsage } from "@chest-backup/shared"
+import type { LogLevel, ResourceUsage, RunSort, RunStatus, RunTrigger } from "@chest-backup/shared"
+
+interface ApiErrorBody {
+  error?: string
+  message?: string
+  code?: string
+}
+
+interface ApiQueryParams {
+  [key: string]: string | number | null | undefined
+}
 
 interface Paginated<T> {
   data: T[]
@@ -30,6 +39,15 @@ interface LogQuery {
   limit?: number
 }
 
+interface TriggerBackupResult {
+  triggered: boolean
+  runId: string
+}
+
+interface ClearLogsResult {
+  cleared: boolean
+}
+
 interface ScheduleInfo {
   schedule: string
   enabled: boolean
@@ -55,4 +73,4 @@ interface SystemInfo {
   diskUsage: ResourceUsage
 }
 
-export type { Paginated, RunQuery, LogQuery, ScheduleInfo, LogStats, SystemInfo }
+export type { ApiErrorBody, ApiQueryParams, TriggerBackupResult, ClearLogsResult, Paginated, RunQuery, LogQuery, ScheduleInfo, LogStats, SystemInfo }

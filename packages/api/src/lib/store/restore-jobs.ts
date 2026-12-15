@@ -1,10 +1,9 @@
-import type { Destination, RetentionMode } from "@core/types/config"
-import type { RestoreJob, RestoreOptions, RestoreProgressEvent, RestoreResult } from "@chest-backup/shared"
+import { existsSync } from "node:fs"
+import type { RestoreJob, RestoreProgressEvent, RestoreResult } from "@chest-backup/shared"
 import { RestorePhase, RestoreStatus } from "@chest-backup/shared"
-import { isPeriodKey } from "@core/backup/periods"
-import { restoreSnapshot } from "@core/restore/restore"
+import { safetyDirFor } from "@core/restore/safety"
 import { logger } from "@core/utils/logger"
-import { logFinished, logStarted } from "./restore-logs"
+import { logFinished } from "./restore-logs"
 
 const MAX_JOBS = 25
 
@@ -12,8 +11,7 @@ const jobs = new Map<string, RestoreJob>()
 const controllers = new Map<string, AbortController>()
 let activeJobId: string | null = null
 
-const createJobId = (): string =>
-  `restore-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+const createJobId = (): string => `restore-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 const isRunning = (job: RestoreJob | undefined): boolean => job?.status === RestoreStatus.Running
 
@@ -26,6 +24,26 @@ const pruneJobs = (): void => {
   }
 }
 
+const hasRunningJob = (): boolean => isRunning(activeJobId ? jobs.get(activeJobId) : undefined)
+
+const registerJob = (job: RestoreJob): void => {
+  jobs.set(job.id, job)
+  activeJobId = job.id
+  pruneJobs()
+}
+
+const setJobController = (id: string, controller: AbortController): void => {
+  controllers.set(id, controller)
+}
+
+const clearJobController = (id: string): void => {
+  controllers.delete(id)
+}
+
+const clearActiveJob = (id: string): void => {
+  if (activeJobId === id) activeJobId = null
+}
+
 const applyProgress = (job: RestoreJob, event: RestoreProgressEvent): void => {
   Object.assign(job, event)
 }
@@ -35,12 +53,18 @@ const finalStatus = (result: RestoreResult): RestoreStatus => {
   return result.restoredCount > 0 ? RestoreStatus.Partial : RestoreStatus.Failed
 }
 
+const markSafetyPath = (job: RestoreJob): void => {
+  const dir = safetyDirFor(job.id)
+  if (existsSync(dir)) job.safetyPath = dir
+}
+
 const finishJob = (job: RestoreJob, durationMs: number): void => {
   job.finishedAt = new Date().toISOString()
   job.durationMs = durationMs
   job.currentFileBytes = 0
   job.currentFileTotal = 0
   delete job.currentPath
+  markSafetyPath(job)
   logFinished(job)
 }
 
@@ -77,70 +101,6 @@ const markCancelled = (job: RestoreJob): void => {
   finishJob(job, elapsedSinceStart(job))
 }
 
-const runJob = async (
-  job: RestoreJob,
-  dest: Destination,
-  periodKey: string,
-  options: RestoreOptions,
-): Promise<void> => {
-  const controller = new AbortController()
-  controllers.set(job.id, controller)
-  try {
-    job.phase = RestorePhase.Restoring
-    const result = await restoreSnapshot(dest, periodKey, options, controller, (event) => {
-      applyProgress(job, event)
-    })
-    if (controller.signal.aborted) markCancelled(job)
-    else applyResult(job, result)
-  } catch (err) {
-    failJob(job, err)
-  } finally {
-    controllers.delete(job.id)
-    if (activeJobId === job.id) activeJobId = null
-  }
-}
-
-const startRestoreJob = (dest: Destination, periodKey: string, options: RestoreOptions, retentionMode: RetentionMode): RestoreJob => {
-  const running = activeJobId ? jobs.get(activeJobId) : undefined
-  if (isRunning(running)) throw new Error("A restore is already running")
-  if (!isPeriodKey(retentionMode, periodKey)) throw new Error(`Invalid snapshot key: ${periodKey}`)
-
-  const job: RestoreJob = {
-    id: createJobId(),
-    status: RestoreStatus.Running,
-    phase: RestorePhase.Queued,
-    destinationId: dest.id ?? dest.path,
-    destinationName: dest.name,
-    destinationPath: dest.path,
-    destinationType: dest.type,
-    periodKey,
-    targetRoot: options.targetRoot?.trim() || "/",
-    overwrite: options.overwrite ?? true,
-    dryRun: options.dryRun ?? false,
-    startedAt: new Date().toISOString(),
-    totalFiles: 0,
-    completedFiles: 0,
-    restoredCount: 0,
-    skippedCount: 0,
-    failedCount: 0,
-    totalBytes: 0,
-    restoredBytes: 0,
-    currentFileBytes: 0,
-    currentFileTotal: 0,
-    speed: 0,
-    files: [],
-    errors: [],
-  }
-
-  jobs.set(job.id, job)
-  activeJobId = job.id
-  pruneJobs()
-  logStarted(job)
-
-  void runJob(job, dest, periodKey, options)
-  return job
-}
-
 const cancelRestoreJob = (id: string): RestoreJob | undefined => {
   const job = jobs.get(id)
   if (!job || !isRunning(job)) return job
@@ -157,10 +117,25 @@ const getActiveRestoreJob = (): RestoreJob | null => {
     if (job) return job
   }
   let latest: RestoreJob | undefined
+
   for (const job of jobs.values()) {
     if (!latest || job.startedAt > latest.startedAt) latest = job
   }
   return latest ?? null
 }
 
-export { startRestoreJob, cancelRestoreJob, getRestoreJob, getActiveRestoreJob }
+export {
+  applyProgress,
+  applyResult,
+  clearActiveJob,
+  clearJobController,
+  createJobId,
+  failJob,
+  getActiveRestoreJob,
+  getRestoreJob,
+  hasRunningJob,
+  markCancelled,
+  registerJob,
+  setJobController,
+  cancelRestoreJob,
+}

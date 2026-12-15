@@ -1,5 +1,5 @@
 import type { RestoreSnapshotFile } from "@chest-backup/shared"
-import type { TreeNode } from "@/types/restore"
+import type { TreeNode } from "@/types/file-tree"
 
 const compareNodes = (a: TreeNode, b: TreeNode): number => a.name.localeCompare(b.name)
 
@@ -28,13 +28,21 @@ const finalizeNode = (node: TreeNode): TreeNode => {
 
 const buildTree = (files: RestoreSnapshotFile[]): TreeNode => {
   const root: TreeNode = { kind: "dir", name: "", path: "", children: [], files: [], fileCount: 0, totalSize: 0 }
-  for (const file of files) insertFile(root, file.path.split("/"), 0, file)
+
+  for (const file of files) {
+    insertFile(root, file.path.split("/"), 0, file)
+  }
   return finalizeNode(root)
 }
 
 const collectPaths = (node: TreeNode, acc: string[]): void => {
-  for (const file of node.files) acc.push(file.path)
-  for (const child of node.children) collectPaths(child, acc)
+  for (const file of node.files) {
+    acc.push(file.path)
+  }
+
+  for (const child of node.children) {
+    collectPaths(child, acc)
+  }
 }
 
 export { buildTree, collectPaths }

@@ -10,7 +10,7 @@ import {
   testNotification,
   fetchExclude,
   updateExclude,
-} from "@/lib/api-client"
+} from "@/lib/api/settings"
 
 const useSchedule = () => useQuery({ queryKey: ["schedule"], queryFn: fetchSchedule })
 

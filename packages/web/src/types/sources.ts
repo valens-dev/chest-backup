@@ -54,6 +54,25 @@ interface PathTrieNode {
 
 type SourceTypeValue = "path" | "postgres" | "postgres-container" | "container-volume" | "sqlite" | "sqlite-container"
 
+interface ContainerVolumesParams {
+  containerName: string
+  type: string
+}
+
+interface NewSourceFormProviderProps {
+  children: ReactNode
+}
+
+interface PostgresDatabasesRequest {
+  type: "postgres" | "postgres-container"
+  host?: string
+  port?: number
+  user: string
+  password: string
+  containerName?: string
+  database?: string
+}
+
 interface NewSourceFormValue {
   type: string
   setType: (v: string) => void
@@ -91,8 +110,8 @@ interface NewSourceFormValue {
   isContainer: boolean
   fieldsReady: boolean
   canCreate: boolean
-    createPending: boolean
-    handleCreate: (e: SubmitEvent<HTMLFormElement>) => void
+  createPending: boolean
+  handleCreate: (e: SubmitEvent<HTMLFormElement>) => void
 }
 
 export type {
@@ -105,5 +124,8 @@ export type {
   SourceExclusions,
   PathTrieNode,
   SourceTypeValue,
+  ContainerVolumesParams,
+  NewSourceFormProviderProps,
+  PostgresDatabasesRequest,
   NewSourceFormValue,
 }

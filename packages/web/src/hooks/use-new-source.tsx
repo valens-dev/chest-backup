@@ -1,9 +1,9 @@
-import { createContext, useContext, useState, useEffect, type ReactNode, type SubmitEvent } from "react"
+import { createContext, useContext, useState, useEffect, type SubmitEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useCreateSource } from "@/hooks/queries/sources"
-import { isDuplicateSourceError } from "@/lib/api-client"
-import type { NewSourceFormValue } from "@/types/sources"
+import { isDuplicateSourceError } from "@/lib/api/core"
+import type { NewSourceFormProviderProps, NewSourceFormValue } from "@/types/sources"
 import { useDockerContainers } from "./use-docker-containers"
 import { usePostgresDatabases } from "./use-postgres-databases"
 import { useContainerVolumes } from "./use-container-volumes"
@@ -17,7 +17,7 @@ const useNewSourceForm = () => {
   return ctx
 }
 
-const NewSourceFormProvider = ({ children }: { children: ReactNode }) => {
+const NewSourceFormProvider = ({ children }: NewSourceFormProviderProps) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const createMutation = useCreateSource()

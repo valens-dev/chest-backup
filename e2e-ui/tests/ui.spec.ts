@@ -43,6 +43,7 @@ test.describe("full UI round-trip: sources + destinations -> backup -> restore",
     })
 
     await page.goto("/sources")
+
     for (const name of ["File Path", "PostgreSQL", "SQLite Container", "Container Volume"]) {
       await expect(page.getByText(name).first()).toBeVisible()
     }
@@ -86,6 +87,7 @@ test.describe("full UI round-trip: sources + destinations -> backup -> restore",
     })
 
     await page.goto("/destinations")
+
     for (const name of ["Local", "SFTP", "S3", "FTP"]) {
       await expect(page.getByText(name).first()).toBeVisible()
     }
@@ -94,7 +96,7 @@ test.describe("full UI round-trip: sources + destinations -> backup -> restore",
   test("trigger a backup from the UI and wait for it to complete", async ({ page }) => {
     await page.goto("/activity")
     await page.locator("main").getByRole("button", { name: "Run Backup Now" }).click()
-    await expect(page.getByText("Backup Complete")).toBeVisible({ timeout: 180_000 })
+    await expect(page.getByText(/^Backup completed:/)).toBeVisible({ timeout: 180_000 })
   })
 
   test("backup landed real data on all destinations", async () => {
@@ -112,6 +114,7 @@ test.describe("full UI round-trip: sources + destinations -> backup -> restore",
   })
 
   test("backup landed real data in the S3 bucket", async () => {
+
     for (let i = 0; i < 30; i++) {
       const count = await s3ListCount()
       if (count >= 2) return

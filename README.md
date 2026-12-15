@@ -8,7 +8,7 @@ A full-stack backup management system to schedule and monitor backups of files, 
 - **Destinations**: local filesystem and SFTP, with per-destination retention
 - **Scheduling**: cron-driven runs, plus manual runs from the dashboard or API
 - **Activity screen**: every run and log line in one place, with live streaming
-- **Restore**: browse any snapshot's file tree and restore selected files to a target path (with dry-run preview)
+- **Restore**: browse any snapshot and restore files, PostgreSQL/SQLite dumps (imported straight into the database) or container volumes, with a diff preview against the current state and an optional pre-restore backup
 - **Notifications**: Discord alerts on backup success/failure
 - **Dry-run mode**: validate configuration without running backups
 - **Environment variable interpolation**: reference secrets from `.env` in config
@@ -91,7 +91,9 @@ CLI flags: `--config <path>`, `--dry-run`, `--run-now`.
 | `GET` | `/api/events/stream` | Server-Sent Events: `log` and `run` frames with keepalives |
 | `GET` | `/api/restores/snapshots?destinationId=` | List snapshot periods for a destination |
 | `GET` | `/api/restores/snapshots/:id/:period/files` | File tree of a snapshot |
-| `POST` | `/api/restores` | Start a restore job (`files`, `targetRoot`, `overwrite`, `dryRun`) |
+| `GET` | `/api/restores/snapshots/:id/:period/targets` | Database dumps and container volumes available in a snapshot |
+| `POST` | `/api/restores/plan` | Diff the snapshot against the current state: file status/size, database table/row/schema changes, or volume metadata (`mode`, `files`, `targetRoot`, `sourceId`, `database`) |
+| `POST` | `/api/restores` | Start a restore job (`mode`: `files`/`database`/`volume`, `files`, `targetRoot`, `sourceId`, `database`, `overwrite`, `dryRun`, `safetyBackup`) |
 | `GET` | `/api/restores/active` | The active restore job, or `null` |
 
 ### Environment
@@ -104,7 +106,9 @@ CLI flags: `--config <path>`, `--dry-run`, `--run-now`.
 | `CHEST_DATA_DIR` | `~/.local/share/chest-backup` | Where run history and logs are stored |
 | `LOG_LEVEL` | `info` | Log verbosity (`debug`, `info`, `warn`, `error`) |
 
-Run history and logs are stored under `CHEST_DATA_DIR` (`backup-history.json`, capped at 500 runs, and a rotated `logs.jsonl`).
+Run history and logs are stored under `CHEST_DATA_DIR` (`backup-history.json`, capped at 500 runs, and a rotated `logs.jsonl`). Pre-restore backups are written to `CHEST_DATA_DIR/restore-backups/<job-id>/` and are not cleaned up automatically.
+
+Restore database dumps are imported with `pg_restore`/`psql` (creating the target database when needed) or by replacing the SQLite file. Container volume restores stop the container, write the files back to the volume path and start it again.
 
 ## Development
 

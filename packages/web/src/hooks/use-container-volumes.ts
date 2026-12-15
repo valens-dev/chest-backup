@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { fetchContainerVolumes } from "@/lib/api-client"
+import { fetchContainerVolumes } from "@/lib/api/sources"
 import { SourceType } from "@/lib/sources"
 import type { ContainerVolume } from "@chest-backup/shared"
+import type { ContainerVolumesParams } from "@/types/sources"
 
-const useContainerVolumes = (props: { containerName: string; type: string }) => {
+const useContainerVolumes = (props: ContainerVolumesParams) => {
   const { t } = useTranslation()
   const [volumes, setVolumes] = useState<ContainerVolume[]>([])
   const [error, setError] = useState("")

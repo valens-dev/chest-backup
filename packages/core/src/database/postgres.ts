@@ -1,5 +1,5 @@
 import { $ } from "bun"
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 import type { ParsedConnString, PostgresContainerSource, PostgresSource, Source } from "../types/config"
 import { logger } from "../utils/logger"
@@ -7,8 +7,14 @@ import { slugify } from "../utils/slug"
 
 const UNMETADATA = "cluster"
 
+const assertDumpWritten = (outputPath: string, label: string): void => {
+  if (!existsSync(outputPath)) throw new Error(`dump file was not created for ${label}: ${outputPath}`)
+  const size = statSync(outputPath).size
+  if (size === 0) throw new Error(`dump file is empty for ${label}: ${outputPath}`)
+}
+
 const getPgDumpPath = (): string => {
-  const versions = [18, 17, 16]
+  const versions = [19, 18, 17, 16]
 
   const paths = versions.map((v) => `/usr/lib/postgresql/${String(v)}/bin/pg_dump`)
   return paths.find(existsSync) ?? "pg_dump"
@@ -51,10 +57,13 @@ const dumpHostDatabase = async (connString: string, dbName: string | undefined, 
 }
 
 const hostDumpName = (source: PostgresSource): string =>
-  `db-dump-${slugify(`${source.host}-${String(source.port)}`, UNMETADATA)}.dump`
+  `db-dump-${slugify(`${source.host}-${String(source.port)}-${source.database}`, UNMETADATA)}.dump`
 
 const containerDumpName = (source: PostgresContainerSource): string =>
   `db-dump-${slugify(`${source.containerName}-${source.database}`, UNMETADATA)}.dump`
+
+const postgresDumpName = (source: PostgresSource | PostgresContainerSource): string =>
+  source.type === "postgres" ? hostDumpName(source) : containerDumpName(source)
 
 const dumpDockerDatabase = async (
   containerName: string,
@@ -93,6 +102,7 @@ const dumpSinglePostgresSource = async (
       source.database,
       outputPath,
     )
+    assertDumpWritten(outputPath, `postgres source ${source.database}`)
     return outputPath
   } catch (err) {
     const message = `Postgres dump failed for ${source.database}: ${String(err)}`
@@ -102,8 +112,23 @@ const dumpSinglePostgresSource = async (
   }
 }
 
+const keepPostgresSource = (seen: Set<string>, source: PostgresSource): boolean => {
+  const name = hostDumpName(source)
+  if (seen.has(name)) {
+    logger.warn({ source: source.database, name }, "duplicate postgres source, dumping once")
+    return false
+  }
+  seen.add(name)
+  return true
+}
+
+const dedupePostgresSources = (sources: PostgresSource[]): PostgresSource[] => {
+  const seen = new Set<string>()
+  return sources.filter((source) => keepPostgresSource(seen, source))
+}
+
 const dumpPostgresSources = async (sources: Source[], tempFiles: string[], tempDir: string, errors: string[]): Promise<string[]> => {
-  const postgresSources = sources.filter((s): s is PostgresSource => s.type === "postgres")
+  const postgresSources = dedupePostgresSources(sources.filter((s): s is PostgresSource => s.type === "postgres"))
   if (!postgresSources.length) return []
 
   const results = await Promise.all(postgresSources.map((s) => dumpSinglePostgresSource(s, tempFiles, tempDir, errors)))
@@ -120,6 +145,7 @@ const dumpSingleContainerSource = async (
   tempFiles.push(outputPath)
   try {
     await dumpDockerDatabase(source.containerName, source.database, source.user, source.password, outputPath)
+    assertDumpWritten(outputPath, `postgres container ${source.containerName}/${source.database}`)
     return outputPath
   } catch (err) {
     const message = `Postgres container dump failed for ${source.containerName}/${source.database}: ${String(err)}`
@@ -137,4 +163,4 @@ const dumpPostgresContainerSources = async (sources: Source[], tempFiles: string
   return results.filter((r): r is string => r !== null)
 }
 
-export { dumpHostDatabase, dumpDockerDatabase, dumpPostgresSources, dumpPostgresContainerSources }
+export { dumpHostDatabase, dumpDockerDatabase, dumpPostgresSources, dumpPostgresContainerSources, postgresDumpName, getPgDumpPath }

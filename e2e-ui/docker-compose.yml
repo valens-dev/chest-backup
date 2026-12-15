@@ -17,6 +17,7 @@ services:
     volumes:
       - ./config.json:/data/config.json
       - /var/run/docker.sock:/var/run/docker.sock
+      - appvol-data:/var/lib/docker/volumes/chest-backup-e2e-ui_appvol-data/_data
     depends_on:
       postgres:
         condition: service_healthy
@@ -28,7 +29,7 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     container_name: chest-e2eui-postgres
     environment:
       POSTGRES_USER: chest
@@ -45,16 +46,16 @@ services:
       retries: 30
 
   sqldb:
-    image: alpine:3.24
+    image: alpine:3.25
     container_name: chest-e2eui-sqldb
     command: ["sh", "-c", "apk add --no-cache sqlite >/dev/null 2>&1; mkdir -p /data; [ -f /data/app.db ] || sqlite3 /data/app.db \"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO users (name) VALUES ('alice'),('bob'),('carol');\"; tail -f /dev/null"]
     volumes:
       - sqldb-data:/data
 
   appvol:
-    image: alpine:3.24
+    image: alpine:3.25
     container_name: chest-e2eui-appvol
-    command: ["sh", "-c", "mkdir -p /data/logs /data/config; echo 'hello from app container' > /data/hello.txt; echo '{\"mode\":\"production\",\"port\":8080}' > /data/config/app.json; echo '2026-10-30T00:00:00Z INFO started' > /data/logs/app.log; tail -f /dev/null"]
+    command: ["sh", "-c", "mkdir -p /data/logs /data/config; [ -f /data/hello.txt ] || echo 'hello from app container' > /data/hello.txt; [ -f /data/config/app.json ] || echo '{\"mode\":\"production\",\"port\":8080}' > /data/config/app.json; [ -f /data/logs/app.log ] || echo '2026-10-30T00:00:00Z INFO started' > /data/logs/app.log; tail -f /dev/null"]
     volumes:
       - appvol-data:/data
 

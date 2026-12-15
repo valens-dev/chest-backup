@@ -105,6 +105,7 @@ const processOneFile = async (args: ProcessFilesArgs, file: RestoreSnapshotFile)
   emitFileProgress({ ...progress, transferred: 0, total: 0 })
 }
 const processFiles = async (args: ProcessFilesArgs): Promise<void> => {
+
   for (const file of args.files) {
     if (args.signal.aborted) return
     await processOneFile(args, file)
@@ -168,4 +169,4 @@ const restoreSnapshot = async (dest: Destination, periodKey: string, options: Re
   return getDriver(dest.type).restore(buildDriverArgs(args))
 }
 
-export { restoreSnapshot }
+export { restoreSnapshot, selectFiles }

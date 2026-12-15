@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { fetchPostgresDatabases } from "@/lib/api-client"
+import { fetchPostgresDatabases } from "@/lib/api/sources"
 import { SourceType } from "@/lib/sources"
 import type { PostgresDatabasesParams } from "@/types/ui-fields"
 
