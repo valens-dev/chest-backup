@@ -35,7 +35,7 @@ PostgreSQL tools are discovered from `CHEST_PG_BIN_DIR`, `PG_BIN_DIR`,
 
 ## Build installer locally
 
-Requires [Inno Setup 6](https://jrsoftware.org/isinfo.php), Bun, pnpm and NSSM
+Requires [Inno Setup 7](https://jrsoftware.org/isinfo.php), Bun, pnpm and NSSM
 (`nssm.exe` placed in `contrib\windows\runtime\`). The
 `.github/workflows/release.yml` workflow does this automatically on tag pushes.
 
