@@ -5,9 +5,11 @@ $markers = @($installDir, $env:CHEST_INSTALL_DIR) | Where-Object { $_ }
 
 $processes = Get-CimInstance Win32_Process |
   Where-Object {
-    $_.ProcessId -ne $PID -and
-    $_.CommandLine -and
-    (($markers | Where-Object { $_.CommandLine.Contains($_) }).Count -gt 0)
+    $process = $_
+    $process.ProcessId -ne $PID -and
+    $process.Name -notmatch '^(unins|_unins|ChestBackup-Setup)' -and
+    $process.CommandLine -and
+    (($markers | Where-Object { $process.CommandLine.Contains($_) }).Count -gt 0)
   }
 
 foreach ($process in $processes) {

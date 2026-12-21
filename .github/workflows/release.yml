@@ -38,17 +38,28 @@ jobs:
           $bun = Get-ChildItem "$env:RUNNER_TEMP\bun-win" -Filter bun.exe -Recurse | Select-Object -First 1
           if (-not $bun) { throw "bun.exe not found in downloaded archive" }
           Copy-Item -LiteralPath $bun.FullName -Destination "contrib/windows/runtime/bun.exe" -Force
-      - name: Install Inno Setup and NSSM
-        run: choco install innosetup nssm -y --no-progress
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
       - name: Stage NSSM
         shell: pwsh
         run: |
-          $nssm = @("C:\ProgramData\chocolatey\lib", "C:\ProgramData\chocolatey") |
-            ForEach-Object { Get-ChildItem $_ -Filter nssm.exe -Recurse -ErrorAction SilentlyContinue } |
-            Where-Object { $_.VersionInfo.FileDescription -notmatch "Shim" } |
-            Sort-Object Length -Descending |
+          $zip = "$env:RUNNER_TEMP\nssm-2.24.zip"
+          $downloaded = $false
+          for ($attempt = 0; $attempt -lt 5; $attempt++) {
+            try {
+              Invoke-WebRequest -Uri "https://nssm.cc/release/nssm-2.24.zip" -OutFile $zip -UseBasicParsing
+              $downloaded = $true
+              break
+            } catch {
+              Start-Sleep -Seconds 5
+            }
+          }
+          if (-not $downloaded) { throw "Failed to download NSSM 2.24" }
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\nssm" -Force
+          $nssm = Get-ChildItem "$env:RUNNER_TEMP\nssm" -Filter nssm.exe -Recurse |
+            Where-Object { $_.FullName -match "win64" } |
             Select-Object -First 1
-          if (-not $nssm) { throw "real nssm.exe not found after choco install" }
+          if (-not $nssm) { throw "win64 nssm.exe not found in NSSM archive" }
           Copy-Item -LiteralPath $nssm.FullName -Destination "contrib/windows/runtime/nssm.exe" -Force
       - name: Read version
         id: version
