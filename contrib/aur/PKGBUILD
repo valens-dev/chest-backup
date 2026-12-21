@@ -9,7 +9,7 @@
 #   3. Commit PKGBUILD + .SRCINFO to the AUR repo
 
 pkgname=chest-backup
-pkgver=1.1.1
+pkgver=1.1.2
 pkgrel=1
 install=chest-backup.install
 pkgdesc="Full-stack backup manager with web UI and scheduling"
@@ -28,7 +28,7 @@ optdepends=(
   'docker: container-based backup sources (sqlite-container, postgres-container)'
 )
 source=("$pkgname-$pkgver.tar.gz::https://github.com/valens-dev/chest-backup/archive/v$pkgver.tar.gz")
-sha256sums=('f7f8d7bab4e9e5fd9a70473b64893e5a9fac24c6b5534537210de15a7a10ecc7')
+sha256sums=('80f9c46c259dada81f8fbe629017e731b5d58fff87e78cb0514a0b4b02cb552e')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
