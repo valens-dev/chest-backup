@@ -1,6 +1,7 @@
 import type { PostgresQuery, PostgresQueryResult, DockerMount, ContainerVolume } from "../types/sources"
 import { $ } from "bun"
 import { Hono } from "hono"
+import { resolvePostgresTool } from "@core/utils/platform"
 import { SourceSchema, PostgresDatabasesSchema } from "../lib/validation"
 import { createSource, getSources, updateSource, deleteSource, findSourceById, getSourceExclusions } from "../lib/store"
 import { notFound, sourceWriteError, validateBody } from "../lib/routes"
@@ -12,9 +13,9 @@ const fetchPostgresDatabases = async (data: PostgresQuery): Promise<PostgresQuer
   if (sourceData.type === "postgres") {
     if (!sourceData.host) return { success: false, message: "Host is required" }
     try {
-      const dbFlag = sourceData.database ? `-d ${sourceData.database}` : `-d template1`
-      const cmd = `PGPASSWORD=${sourceData.password} psql -h ${sourceData.host} -p ${String(sourceData.port ?? 5432)} -U ${sourceData.user} ${dbFlag} -t -A -c "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname;"`
-      const result = await $`bash -c ${cmd}`.quiet().text()
+      const dbName = sourceData.database || "template1"
+      const psql = resolvePostgresTool("psql")
+      const result = await $`PGPASSWORD=${sourceData.password} ${psql} -h ${sourceData.host} -p ${String(sourceData.port ?? 5432)} -U ${sourceData.user} -d ${dbName} -t -A -c ${"SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname;"}`.quiet().text()
       const databases = result
         .trim()
         .split("\n")

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { ScheduleUpdateData, RetentionUpdateData, NotificationUpdateData, ExcludeUpdateData } from "@/types/mutations"
+import type { BandwidthConfig } from "@chest-backup/shared"
 import {
   fetchSchedule,
   updateSchedule,
@@ -10,6 +11,8 @@ import {
   testNotification,
   fetchExclude,
   updateExclude,
+  fetchBandwidth,
+  updateBandwidth,
 } from "@/lib/api/settings"
 
 const useSchedule = () => useQuery({ queryKey: ["schedule"], queryFn: fetchSchedule })
@@ -70,6 +73,19 @@ const useUpdateExclude = () => {
   })
 }
 
+const useBandwidth = () => useQuery({ queryKey: ["bandwidth"], queryFn: fetchBandwidth })
+
+const useUpdateBandwidth = () => {
+  const qc = useQueryClient()
+
+  return useMutation({
+    mutationFn: (data: BandwidthConfig) => updateBandwidth(data),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["bandwidth"] })
+    },
+  })
+}
+
 export {
   useSchedule,
   useUpdateSchedule,
@@ -80,4 +96,6 @@ export {
   useUpdateNotifications,
   useExclude,
   useUpdateExclude,
+  useBandwidth,
+  useUpdateBandwidth,
 }

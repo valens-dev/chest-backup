@@ -2,6 +2,7 @@ import { runBackup } from "./backup/orchestrator"
 import { Scheduler } from "./scheduler/cron"
 import { logger } from "./utils/logger"
 import { loadConfig } from "./config/loader"
+import { defaultConfigPath } from "./utils/platform"
 import type { BackupResult } from "./types/index"
 import { RunTrigger } from "@chest-backup/shared"
 import { DaemonStatus } from "./types/daemon"
@@ -10,6 +11,7 @@ import type { DaemonOptions, DaemonHandle } from "./types/daemon"
 
 interface DaemonState {
   config: Config
+  configPath: string
   options?: DaemonOptions
   onBackupComplete?: (result: BackupResult) => void
   isBackupRunning: boolean
@@ -22,6 +24,12 @@ const emitStarted = (options?: DaemonOptions): void => {
 
 const runBackupIfIdle = async (state: DaemonState, trigger: RunTrigger = RunTrigger.Scheduled): Promise<void> => {
   if (state.isBackupRunning) return
+
+  try {
+    state.config = loadConfig(state.configPath)
+  } catch (err) {
+    logger.warn({ err }, "failed to reload config, keeping last loaded state")
+  }
 
   state.isBackupRunning = true
   emitStarted(state.options)
@@ -42,13 +50,9 @@ const createDaemon = (
   onBackupComplete?: (result: BackupResult) => void,
   options?: DaemonOptions,
 ): DaemonHandle => {
-  const configPath = process.env.CHEST_CONFIG_PATH
-  if (!configPath) {
-    logger.warn("CHEST_CONFIG_PATH not set, daemon cannot start")
-    throw new Error("CHEST_CONFIG_PATH not set")
-  }
+  const configPath = process.env.CHEST_CONFIG_PATH ?? defaultConfigPath()
 
-  const state: DaemonState = { config: loadConfig(configPath), options, onBackupComplete, isBackupRunning: false }
+  const state: DaemonState = { config: loadConfig(configPath), configPath, options, onBackupComplete, isBackupRunning: false }
   const scheduler = new Scheduler(state.config.schedule as string, () => runBackupIfIdle(state, RunTrigger.Scheduled))
   scheduler.start()
   logger.info({ schedule: state.config.schedule }, "daemon mode started")

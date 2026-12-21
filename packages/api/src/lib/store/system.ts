@@ -1,9 +1,9 @@
 import type { CpuTimes } from "../../types/api"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, statfsSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { totalmem, freemem, uptime as osUptime } from "node:os"
-import { execSync } from "node:child_process"
+import { totalmem, freemem, uptime as osUptime, cpus } from "node:os"
 import type { SystemInfo } from "@chest-backup/shared"
+import { parse } from "node:path"
 
 interface RootPackage {
   name?: string
@@ -48,28 +48,25 @@ const getAppVersion = (): string => {
 
 let prevCpuTimes: CpuTimes | null = null
 
-const parseCpuLine = (line: string): CpuTimes | null => {
-  const parts = line.trim().split(/\s+/).slice(1).map(Number)
-
-  if (parts.length < 8) return null
-
-  const total = parts[0] + parts[1] + parts[2] + parts[3] + parts[4] + parts[5] + parts[6] + parts[7]
-  const idle = parts[3]
-
-  return { total, idle }
-}
-
-const readCpuStat = (): CpuTimes | null => {
-  const stat = readFileSync("/proc/stat", "utf-8")
-  const firstLine = stat.split("\n").find((l) => l.startsWith("cpu "))
-
-  return firstLine ? parseCpuLine(firstLine) : null
+const readCpuTimes = (): CpuTimes | null => {
+  try {
+    const times = cpus()
+    if (!times.length) return null
+    let total = 0
+    let idle = 0
+    for (const cpu of times) {
+      total += cpu.times.user + cpu.times.nice + cpu.times.sys + cpu.times.idle + cpu.times.irq
+      idle += cpu.times.idle
+    }
+    return { total, idle }
+  } catch {
+    return null
+  }
 }
 
 const getCpuUsage = (): number => {
   try {
-    const current = readCpuStat()
-
+    const current = readCpuTimes()
     if (!current || !prevCpuTimes) {
       prevCpuTimes = current
       return 0
@@ -83,8 +80,22 @@ const getCpuUsage = (): number => {
 
     return Math.min(100, Math.round(((totalDelta - idleDelta) / totalDelta) * 100))
   } catch {
-    console.warn("failed to read /proc/stat")
+    console.warn("failed to read CPU stats")
     return 0
+  }
+}
+
+const diskRoot = (): string => (process.platform === "win32" ? parse(process.cwd()).root : "/")
+
+const readDiskUsage = (): { used: number; total: number } => {
+  try {
+    const stats = statfsSync(diskRoot())
+    const total = stats.blocks * stats.bsize
+    const free = stats.bavail * stats.bsize
+    return { used: Math.max(0, total - free), total }
+  } catch {
+    console.warn("failed to read disk stats")
+    return { used: 0, total: 0 }
   }
 }
 
@@ -92,17 +103,7 @@ const getSystem = (): SystemInfo => {
   const cpuPercent = getCpuUsage()
   const totalMem = totalmem()
   const freeMem = freemem()
-
-  let diskUsed = 0
-  let diskTotal = 0
-
-  try {
-    const df = execSync("df / 2>/dev/null | tail -1", { encoding: "utf-8" }).trim().split(/\s+/)
-    diskTotal = (parseInt(df[1] ?? "0", 10) || 0) * 1024
-    diskUsed = (parseInt(df[2] ?? "0", 10) || 0) * 1024
-  } catch {
-    console.warn("failed to read disk stats")
-  }
+  const disk = readDiskUsage()
 
   return {
     version: getAppVersion(),
@@ -110,7 +111,7 @@ const getSystem = (): SystemInfo => {
     status: "running",
     cpuUsage: cpuPercent,
     memoryUsage: { used: totalMem - freeMem, total: totalMem },
-    diskUsage: { used: diskUsed, total: diskTotal },
+    diskUsage: disk,
   }
 }
 

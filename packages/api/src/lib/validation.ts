@@ -80,6 +80,10 @@ const RetentionSchema = z.object({
   retentionMode: z.enum(RetentionMode).default(RetentionMode.Monthly),
 })
 
+const BandwidthSchema = z.object({
+  limitKbps: z.number().int().min(0, "Bandwidth limit must be zero or greater"),
+})
+
 const ExcludeSchema = z.object({
   patterns: z.array(z.string().min(1)).default([]),
 })
@@ -124,6 +128,7 @@ const RestoreRequestSchema = z.object({
 })
 
 export {
+  BandwidthSchema,
   ContainerVolumeSourceSchema,
   DestinationSchema,
   ExcludeSchema,

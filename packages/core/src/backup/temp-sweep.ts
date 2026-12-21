@@ -2,6 +2,7 @@ import { readdirSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
 import type { Config } from "../types/config"
 import { logger } from "../utils/logger"
+import { resolveTempDir } from "../utils/platform"
 
 const TEMP_ARTIFACT_PREFIXES = ["db-dump-", "sqlite-backup-", "sqlite-container-backup-", "chest-backup-"]
 const TEMP_ARTIFACT_EXTENSIONS = [".dump", ".tar.gz", ".tar.gz.sha256", ".db", ".sqlite3", ".txt", ".sha256"]
@@ -32,7 +33,7 @@ const isStale = (name: string, dir: string): boolean => {
 }
 
 const sweepStaleTempFiles = (config: Config): void => {
-  const tempDir = config.tempDir ?? "/tmp"
+  const tempDir = resolveTempDir(config.tempDir)
 
   let entries: string[]
   try {

@@ -1,13 +1,13 @@
 import { copyFileSync, mkdirSync } from "node:fs"
-import { homedir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join } from "node:path"
 import { RestoreDiffStatus, type RestoreDiffFile } from "@chest-backup/shared"
+import { defaultDataDir } from "../utils/platform"
 import { isSafeRelative } from "./transfer"
 
 const FILES_BACKUP_DIR = "files"
 const VOLUME_BACKUP_DIR = "volume"
 
-const safetyRoot = (): string => process.env.CHEST_DATA_DIR ?? resolve(homedir(), ".local/share/chest-backup")
+const safetyRoot = (): string => defaultDataDir()
 
 const safetyDirFor = (jobId: string): string => join(safetyRoot(), "restore-backups", jobId)
 

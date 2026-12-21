@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { ParsedConnString, PostgresContainerSource, PostgresSource, Source } from "../types/config"
 import { logger } from "../utils/logger"
 import { slugify } from "../utils/slug"
+import { resolvePostgresTool } from "../utils/platform"
 
 const UNMETADATA = "cluster"
 
@@ -13,12 +14,7 @@ const assertDumpWritten = (outputPath: string, label: string): void => {
   if (size === 0) throw new Error(`dump file is empty for ${label}: ${outputPath}`)
 }
 
-const getPgDumpPath = (): string => {
-  const versions = [19, 18, 17, 16]
-
-  const paths = versions.map((v) => `/usr/lib/postgresql/${String(v)}/bin/pg_dump`)
-  return paths.find(existsSync) ?? "pg_dump"
-}
+const getPgDumpPath = (): string => resolvePostgresTool("pg_dump")
 
 const parseConnString = (connString: string): ParsedConnString => {
   const url = new URL(connString)
@@ -32,7 +28,8 @@ const parseConnString = (connString: string): ParsedConnString => {
 
 const detectServerVersion = async (connString: string): Promise<number> => {
   try {
-    const result = await $`psql ${connString} -t -A -c "SHOW server_version_num;"`.quiet().text()
+    const psql = resolvePostgresTool("psql")
+    const result = await $`${psql} ${connString} -t -A -c "SHOW server_version_num;"`.quiet().text()
     const versionNum = parseInt(result.trim(), 10)
     return Math.floor(versionNum / 10000)
   } catch {
@@ -51,7 +48,8 @@ const dumpHostDatabase = async (connString: string, dbName: string | undefined, 
   if (dbName) await $`${pgDump} ${connString} -Fc -f ${outputPath}`.quiet()
   else {
     const { host, port, user, password } = parseConnString(connString)
-    await $`PGPASSWORD=${password} ${pgDump}all -h ${host} -p ${port} -U ${user} -f ${outputPath}`.quiet()
+    const pgDumpAll = resolvePostgresTool("pg_dumpall")
+    await $`PGPASSWORD=${password} ${pgDumpAll} -h ${host} -p ${String(port)} -U ${user} -f ${outputPath}`.quiet()
   }
   logger.info({ outputPath, serverVersion }, "host database dump completed")
 }

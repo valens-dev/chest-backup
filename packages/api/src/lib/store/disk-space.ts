@@ -1,5 +1,5 @@
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, statfsSync } from "node:fs"
-import { tmpdir, homedir } from "node:os"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { execFile } from "node:child_process"
 import type { Destination } from "@core/types/config"
@@ -7,6 +7,7 @@ import { DestinationType } from "@chest-backup/shared"
 import type { DiskSpace } from "@core/types/destination"
 import { getDriver } from "@core/destinations/drivers"
 import { logger } from "@core/utils/logger"
+import { expandHomePath, isPathLike } from "@core/utils/platform"
 
 const SSH_PROBE_TIMEOUT_MS = 5_000
 
@@ -40,10 +41,10 @@ const cleanupTempKey = (keyPath: string | undefined): void => {
 const resolveSshKey = (dest: Destination): string | undefined => {
   const key = dest.privateKey
   if (!key) return undefined
-  const isPath = key.startsWith("/") || key.startsWith("~")
+  const isPath = isPathLike(key)
 
   try {
-    const material = isPath ? readFileSync(key.replace(/^~/, homedir()), "utf8") : key
+    const material = isPath ? readFileSync(expandHomePath(key), "utf8") : key
     return writeTempKey(material)
   } catch (err) {
     logger.warn({ err }, "failed to resolve ssh key")
@@ -60,7 +61,7 @@ const runRemoteDf = async (dest: Destination): Promise<DiskSpace | undefined> =>
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=accept-new",
     "-o", `ConnectTimeout=${String(Math.ceil((dest.timeout ?? 8_000) / 1000))}`,
-    `-p ${String(dest.port ?? 22)}`,
+    "-p", String(dest.port ?? 22),
   ]
 
   const keyPath = resolveSshKey(dest)

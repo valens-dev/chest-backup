@@ -445,6 +445,10 @@
     "excludePatternHint": "Supports directory globs (**/cache/**), absolute paths (/data/drafts) and file names (*.log). Excluded files are never uploaded and never deleted from a destination.",
     "excludePatternsEmpty": "No exclusion patterns — every file is backed up.",
     "exclusionsSkipped": "{{count}} files are currently skipped",
+    "bandwidth": "Network Bandwidth",
+    "bandwidthDescription": "Limit how much bandwidth backups and restores can use so they don't slow down your connection.",
+    "bandwidthLimit": "Bandwidth limit (KB/s)",
+    "bandwidthHint": "0 = unlimited. Applies to all uploads and restores, shared across concurrent destinations.",
     "cronFormatHint": "Cron format: minute hour day-of-month month day-of-week"
   },
   "status": {

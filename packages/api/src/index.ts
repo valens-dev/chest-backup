@@ -5,6 +5,7 @@ import { cors } from "./middleware/cors"
 import { errorHandling } from "./middleware/error"
 import { host as HOST, port as PORT } from "./env"
 import { backups } from "./routes/backups"
+import { bandwidth } from "./routes/bandwidth"
 import { destinations } from "./routes/destinations"
 import { exclude } from "./routes/exclude"
 import { logs } from "./routes/logs"
@@ -70,6 +71,7 @@ app.route("/api/sources", sources)
 app.route("/api/destinations", destinations)
 app.route("/api/schedule", schedule)
 app.route("/api/retention", retention)
+app.route("/api/bandwidth", bandwidth)
 app.route("/api/exclude", exclude)
 app.route("/api/notifications", notifications)
 app.route("/api/backups", backups)

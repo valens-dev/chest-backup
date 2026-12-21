@@ -71,4 +71,18 @@ interface SourceExclusions {
   sources: SourceExclusion[]
 }
 
-export type { Source, Destination, Schedule, NotificationConfig, ContainerVolume, SourceExclusion, SourceExclusions }
+interface BandwidthConfig {
+  /** Network transfer cap in kilobytes per second. 0 disables the limit. */
+  limitKbps: number
+}
+
+export type {
+  Source,
+  Destination,
+  Schedule,
+  NotificationConfig,
+  BandwidthConfig,
+  ContainerVolume,
+  SourceExclusion,
+  SourceExclusions,
+}

@@ -1,6 +1,6 @@
 import { createReadStream, createWriteStream } from "node:fs"
 import { chmod, lstat, mkdir, stat, utimes } from "node:fs/promises"
-import { dirname, join, resolve, sep } from "node:path"
+import { dirname, join, parse, resolve, sep } from "node:path"
 import { pipeline } from "node:stream/promises"
 import { RestoreFileStatus, type RestoreSnapshotFile } from "@chest-backup/shared"
 import type { RestoreContext, FileOutcome, TargetResolution, FileProgressCallback, FileProgressReporter } from "../types/restore"
@@ -16,9 +16,20 @@ const isSafeRelative = (path: string): boolean =>
     .split("/")
     .every((segment) => segment.length > 0 && segment !== "." && segment !== "..")
 
+const stripMatchingWindowsDrive = (root: string, relative: string): string => {
+  if (process.platform !== "win32") return relative
+  const match = /^([A-Za-z])\/(.+)$/.exec(relative)
+  if (!match) return relative
+  const drive = `${match[1].toLowerCase()}:`
+  const parsedRoot = parse(root)
+  if (parsedRoot.root.toLowerCase() === `${drive}\\` && resolve(root) === parsedRoot.root) return match[2]
+  return relative
+}
+
 const targetPathFor = (root: string, relative: string): string => {
   if (!isSafeRelative(relative)) throw new Error(`Unsafe snapshot path: ${relative}`)
-  const target = resolve(root, ...relative.split("/"))
+  const adjustedRelative = stripMatchingWindowsDrive(root, relative)
+  const target = resolve(root, ...adjustedRelative.split("/"))
   const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`
   if (target !== root && !target.startsWith(rootPrefix)) throw new Error(`Path escapes restore root: ${relative}`)
   return target

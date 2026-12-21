@@ -1,6 +1,6 @@
 import SFTPClient, { type SftpConnectConfig } from "ssh2-sftp-client"
-import { readFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { createReadStream, readFileSync } from "node:fs"
+import { pipeline } from "node:stream/promises"
 import type { Destination } from "../types/config"
 import { RetentionMode } from "../types/config"
 import type { FileStat } from "../types/manifest"
@@ -14,6 +14,8 @@ import { isPeriodKey } from "../backup/periods"
 import { uploadFiles, deleteFiles, walkUsage } from "./engine"
 import { enforceRemoteRetention, walkRemoteFiles, type RemoteFs } from "./remote-fs"
 import { resolveTarget, skippedOutcome, restoredOutcome, dryRunOutcome, throttledReporter } from "../restore/transfer"
+import { expandHomePath, isPathLike } from "../utils/platform"
+import { createThrottledFileWriter, createThrottledTransform, isBandwidthLimited } from "../utils/bandwidth"
 
 const makeDestLabel = (dest: Destination): string => {
   if (!dest.host) return dest.path
@@ -35,8 +37,8 @@ const connectClient = async (sftp: SFTPClient, dest: Destination): Promise<void>
   }
   if (dest.password) config.password = dest.password
   if (dest.privateKey) {
-    const isPath = dest.privateKey.startsWith("/") || dest.privateKey.startsWith("~")
-    const keyPath = isPath ? dest.privateKey.replace(/^~/, homedir()) : null
+    const isPath = isPathLike(dest.privateKey)
+    const keyPath = isPath ? expandHomePath(dest.privateKey) : null
     config.privateKey = keyPath ? readFileSync(keyPath, "utf8") : dest.privateKey
   }
   try {
@@ -70,6 +72,12 @@ const ensureRemoteDir = async (sftp: SFTPClient, remoteDir: string): Promise<voi
   await mkdirRecursive(sftp, parts, "")
 }
 
+const uploadSftpFile = async (sftp: SFTPClient, source: string, remote: string): Promise<unknown> => {
+  if (!isBandwidthLimited()) return sftp.fastPut(source, remote, { concurrency: 64, chunkSize: 262_144 })
+  const stream = createReadStream(source).pipe(createThrottledTransform())
+  return sftp.put(stream, remote)
+}
+
 const storeSftpIncremental = async (files: FileStat[], toDelete: string[], dest: Destination, periodKey: string): Promise<StoreResult> => {
   if (!dest.host || !dest.user) return { success: false, error: "SFTP destination missing host or user" }
   const sftp = new SFTPClient()
@@ -78,7 +86,7 @@ const storeSftpIncremental = async (files: FileStat[], toDelete: string[], dest:
     const base = mirrorPathFor(normalizeBase(dest.path), periodKey)
     await ensureRemoteDir(sftp, normalizeBase(dest.path))
     await ensureRemoteDir(sftp, base)
-    const upload = await uploadFiles({ files, base, destLabel: makeDestLabel(dest), ensureDir: (dir) => ensureRemoteDir(sftp, dir), uploadFile: (src, remote) => sftp.fastPut(src, remote, { concurrency: 64, chunkSize: 262_144 }) })
+    const upload = await uploadFiles({ files, base, destLabel: makeDestLabel(dest), ensureDir: (dir) => ensureRemoteDir(sftp, dir), uploadFile: (src, remote) => uploadSftpFile(sftp, src, remote) })
     const removal = await deleteFiles({ toDelete, base, deleteFile: (remote) => sftp.delete(remote) })
     const speed = speedFrom(upload.totalUploaded, upload.totalDuration)
     logger.info(
@@ -171,7 +179,17 @@ const fetchSftpFile = async (sftp: SFTPClient, sourceRoot: string, file: Restore
   const { target, skipped } = await resolveTarget(file, context)
   if (skipped) return skippedOutcome(file.path, target, file.size)
   const report = throttledReporter(onFileProgress, file.size)
-  await sftp.fastGet(`${sourceRoot}/${file.path}`, target, { concurrency: 64, chunkSize: 262_144, step: (transferred) => report(transferred, file.size) })
+  if (!isBandwidthLimited()) {
+    await sftp.fastGet(`${sourceRoot}/${file.path}`, target, { concurrency: 64, chunkSize: 262_144, step: (transferred) => report(transferred, file.size) })
+  } else {
+    let transferred = 0
+    const reader = sftp.createReadStream(`${sourceRoot}/${file.path}`)
+    const writer = createThrottledFileWriter(target, (bytes) => {
+      transferred += bytes
+      report(transferred, file.size)
+    })
+    await pipeline(reader, writer)
+  }
   report(file.size, file.size)
   return restoredOutcome(file.path, target, file.size)
 }

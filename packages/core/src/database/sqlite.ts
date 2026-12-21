@@ -1,26 +1,28 @@
 import { $ } from "bun"
-import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { Database } from "bun:sqlite"
+import { basename as pathBasename, dirname as pathDirname, join } from "node:path"
 import type { SqliteSource, SqliteContainerSource, Source } from "../types/config"
 import { logger } from "../utils/logger"
 import { slugify } from "../utils/slug"
 
-const basename = (value: string): string => value.split("/").pop() ?? "database"
+const basename = (value: string): string => pathBasename(value) || "database"
 
-const parentSlug = (value: string): string => slugify(value.split("/").slice(-2, -1)[0] ?? "", "database")
+const parentSlug = (value: string): string => slugify(pathBasename(pathDirname(value)), "database")
 
-const getSqlite3Path = (): string => {
-  const candidates = ["/usr/bin/sqlite3", "/usr/local/bin/sqlite3"]
-  return candidates.find(existsSync) ?? "sqlite3"
-}
+const quoteSqliteString = (value: string): string => `'${value.replace(/'/g, "''")}'`
 
-const dumpSqliteDatabase = async (dbPath: string, outputPath: string): Promise<void> => {
-  const sqlite3 = getSqlite3Path()
-  logger.info({ dbPath, outputPath, sqlite3 }, "starting sqlite database backup")
+const dumpSqliteDatabase = (dbPath: string, outputPath: string): Promise<void> => {
+  logger.info({ dbPath, outputPath }, "starting sqlite database backup")
 
-  await $`${sqlite3} ${dbPath} ".backup ${outputPath}"`.quiet()
+  const db = new Database(dbPath, { readonly: true })
+  try {
+    db.run(`VACUUM INTO ${quoteSqliteString(outputPath)}`)
+  } finally {
+    db.close()
+  }
 
   logger.info({ outputPath }, "sqlite database backup completed")
+  return Promise.resolve()
 }
 
 const sqliteDumpName = (source: SqliteSource | SqliteContainerSource): string => {
@@ -98,4 +100,4 @@ const dumpSqliteContainerSources = async (sources: Source[], tempFiles: string[]
   return results.filter((r): r is string => r !== null)
 }
 
-export { dumpSqliteDatabase, dumpSqliteSources, dumpSqliteContainerDatabase, dumpSqliteContainerSources, sqliteDumpName, getSqlite3Path }
+export { dumpSqliteDatabase, dumpSqliteSources, dumpSqliteContainerDatabase, dumpSqliteContainerSources, sqliteDumpName }

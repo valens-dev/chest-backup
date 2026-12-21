@@ -33,6 +33,7 @@ interface ConfigFile {
   retention?: number
   retentionMode?: RetentionMode
   tempDir?: string
+  bandwidthLimit?: number
   paths?: string[]
   sqlite?: string[]
   exclude?: string[]

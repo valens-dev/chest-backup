@@ -1,4 +1,5 @@
-import { existsSync, statSync } from "node:fs"
+import { existsSync, readdirSync, statSync } from "node:fs"
+import { join } from "node:path"
 import { Glob } from "bun"
 import type { Config, Source, PostgresSource, PostgresContainerSource, SqliteSource, SqliteContainerSource, ContainerVolumeSource } from "../types/config"
 import type { ResolvedSources } from "../types/sources"
@@ -6,13 +7,35 @@ import { logger } from "../utils/logger"
 import { dumpPostgresContainerSources, dumpPostgresSources } from "../database/postgres"
 import { dumpSqliteSources, dumpSqliteContainerSources } from "../database/sqlite"
 import { createExcludeFilter } from "../utils/exclude"
+import { resolveTempDir } from "../utils/platform"
 
 const DB_SOURCE_TYPES = ["postgres", "postgres-container", "sqlite", "sqlite-container"] as const
 
 const isDbSource = (s: Source): s is PostgresSource | PostgresContainerSource | SqliteSource | SqliteContainerSource =>
   DB_SOURCE_TYPES.includes(s.type as (typeof DB_SOURCE_TYPES)[number])
 
-const scanGlob = (pattern: string, cwd?: string): string[] => [...new Glob(pattern).scanSync({ absolute: true, cwd })].filter(existsSync)
+const scanGlob = (pattern: string, cwd?: string): string[] => [...new Glob(pattern.replace(/\\/g, "/")).scanSync({ absolute: true, cwd })].filter(existsSync)
+
+const listFilesRecursive = (dir: string): string[] => {
+  const out: string[] = []
+  const stack = [dir]
+  while (stack.length) {
+    const current = stack.pop() as string
+    let entries
+    try {
+      entries = readdirSync(current, { withFileTypes: true })
+    } catch (err) {
+      logger.debug({ dir: current, err }, "failed to read directory while scanning source files")
+      continue
+    }
+    for (const entry of entries) {
+      const full = join(current, entry.name)
+      if (entry.isDirectory()) stack.push(full)
+      else if (entry.isFile()) out.push(full)
+    }
+  }
+  return out.sort()
+}
 
 const resolveContainerVolumePaths = (source: ContainerVolumeSource, errors: string[]): string[] => {
   const basePath = source.volumePath
@@ -34,7 +57,7 @@ const resolveContainerVolumePaths = (source: ContainerVolumeSource, errors: stri
     return []
   }
 
-  return statSync(basePath).isDirectory() ? scanGlob(`${basePath}/**/*`) : [basePath]
+  return statSync(basePath).isDirectory() ? listFilesRecursive(basePath) : [basePath]
 }
 
 const resolveSourcePaths = (source: Source, errors: string[]): string[] => {
@@ -52,7 +75,7 @@ const resolveSourcePaths = (source: Source, errors: string[]): string[] => {
     return []
   }
 
-  return statSync(source.path).isDirectory() ? scanGlob(`${source.path}/**/*`) : [source.path]
+  return statSync(source.path).isDirectory() ? listFilesRecursive(source.path) : [source.path]
 }
 
 const resolvePaths = (sources: Source[], errors: string[], exclude: string[] = []): string[] => {
@@ -75,7 +98,7 @@ const resolveContainers = (sources: Source[]): string[] =>
 const resolveSources = async (config: Config, tempFiles: string[], errors: string[]): Promise<ResolvedSources> => {
   const paths = resolvePaths(config.sources, errors, config.exclude)
   const containers = resolveContainers(config.sources)
-  const tempDir = config.tempDir ?? "/tmp"
+  const tempDir = resolveTempDir(config.tempDir)
 
   const dbDumps = await dumpPostgresSources(config.sources, tempFiles, tempDir, errors)
   const containerDbDumps = await dumpPostgresContainerSources(config.sources, tempFiles, tempDir, errors)

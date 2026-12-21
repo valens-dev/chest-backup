@@ -1,4 +1,5 @@
 import { $ } from "bun"
+import { Database } from "bun:sqlite"
 import type { SqliteContainerSource, SqliteSource } from "../types/config"
 import type {
   DatabaseContentStats,
@@ -9,7 +10,6 @@ import type {
   SqliteSchemaRow,
   TableCountRow,
 } from "../types/database"
-import { getSqlite3Path } from "../database/sqlite"
 import { countMapFrom, parseJsonRows, quoteIdent, quoteLiteral, safeInspect } from "./database-query"
 
 const SQLITE_SCHEMA_SQL = "SELECT name, coalesce(sql, '') AS sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
@@ -22,13 +22,23 @@ const sqliteCountsSql = (tables: SqliteSchemaRow[]): string =>
     .join(" UNION ALL ")
 
 const runSqliteQuery = (target: SqliteQueryTarget, sql: string): Promise<ShellResult> =>
-  target.containerName
-    ? $`docker exec ${target.containerName} sqlite3 -json ${target.dbPath} ${sql}`.quiet().nothrow()
-    : $`${getSqlite3Path()} -json ${target.dbPath} ${sql}`.quiet().nothrow()
+  $`docker exec ${target.containerName} sqlite3 -json ${target.dbPath} ${sql}`.quiet().nothrow()
+
+const queryBunSqlite = <T>(dbPath: string, sql: string): T[] => {
+  const db = new Database(dbPath, { readonly: true })
+  try {
+    return db.query(sql).all() as T[]
+  } finally {
+    db.close()
+  }
+}
 
 const querySqliteRows = async <T>(target: SqliteQueryTarget, sql: string, label: string): Promise<T[]> => {
-  const result = await runSqliteQuery(target, sql)
-  return parseJsonRows<T>(result, label)
+  if (target.containerName) {
+    const result = await runSqliteQuery(target, sql)
+    return parseJsonRows<T>(result, label)
+  }
+  return queryBunSqlite<T>(target.dbPath, sql)
 }
 
 const tableInfoFor = (table: SqliteSchemaRow, counts: Map<string, number>): DatabaseTableInfo => ({

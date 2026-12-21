@@ -1,6 +1,7 @@
 import { $ } from "bun"
 import { createHash } from "node:crypto"
 import { createReadStream, writeFileSync } from "node:fs"
+import { basename } from "node:path"
 import type { VerifyResult } from "../types/index"
 import { logger } from "../utils/logger"
 
@@ -29,7 +30,7 @@ const verifyArchive = async (archivePath: string): Promise<VerifyResult> => {
   const [integrity, checksum] = await Promise.all([verifyArchiveIntegrity(archivePath), generateChecksum(archivePath)])
 
   const checksumFile = `${archivePath}.sha256`
-  const archiveName = archivePath.split("/").pop() ?? "unknown"
+  const archiveName = basename(archivePath) || "unknown"
   writeFileSync(checksumFile, `${checksum}  ${archiveName}\n`)
 
   logger.info({ integrity, checksum }, "archive verification completed")

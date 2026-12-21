@@ -12,7 +12,8 @@ import { normalizeBase, mirrorPathFor } from "../utils/mirror"
 import { isPeriodKey } from "../backup/periods"
 import { uploadFiles, deleteFiles, walkUsage } from "./engine"
 import { enforceRemoteRetention, walkRemoteFiles, type RemoteFs } from "./remote-fs"
-import { resolveTarget, skippedOutcome, restoredOutcome, dryRunOutcome } from "../restore/transfer"
+import { resolveTarget, skippedOutcome, restoredOutcome, dryRunOutcome, throttledReporter } from "../restore/transfer"
+import { createThrottledFileWriter, createThrottledTransform, isBandwidthLimited } from "../utils/bandwidth"
 
 const makeDestLabel = (dest: Destination): string => `ftp://${dest.user ?? "unknown"}@${dest.host ?? "unknown"}:${String(dest.port ?? 21)}${dest.path}`
 
@@ -65,7 +66,13 @@ const storeFtpIncremental = async (files: FileStat[], toDelete: string[], dest: 
     await ensureRemoteDir(ftp, dest.path)
     const base = mirrorPathFor(normalizeBase(dest.path), periodKey)
     await ensureRemoteDir(ftp, base)
-    const upload = await uploadFiles({ files, base, destLabel: makeDestLabel(dest), ensureDir: (dir) => ensureRemoteDir(ftp, dir), uploadFile: (src, remote) => ftp.uploadFrom(createReadStream(src), remote) })
+    const upload = await uploadFiles({
+      files,
+      base,
+      destLabel: makeDestLabel(dest),
+      ensureDir: (dir) => ensureRemoteDir(ftp, dir),
+      uploadFile: (src, remote) => ftp.uploadFrom(createReadStream(src).pipe(createThrottledTransform()), remote),
+    })
     const removal = await deleteFiles({ toDelete, base, deleteFile: (remote) => ftp.remove(remote) })
     const speed = speedFrom(upload.totalUploaded, upload.totalDuration)
     logger.info(
@@ -159,8 +166,18 @@ const listFtpFiles = async (dest: Destination, periodKey: string): Promise<Resto
 const fetchFtpFile = async (ftp: Client, sourceRoot: string, file: RestoreSnapshotFile, context: RestoreContext, onFileProgress: FileProgressCallback): Promise<FileOutcome> => {
   const { target, skipped } = await resolveTarget(file, context)
   if (skipped) return skippedOutcome(file.path, target, file.size)
-  await ftp.downloadTo(createWriteStream(target), `${sourceRoot}/${file.path}`)
-  onFileProgress(file.size, file.size)
+  const report = throttledReporter(onFileProgress, file.size)
+  if (!isBandwidthLimited()) {
+    await ftp.downloadTo(createWriteStream(target), `${sourceRoot}/${file.path}`)
+  } else {
+    let transferred = 0
+    const writer = createThrottledFileWriter(target, (bytes) => {
+      transferred += bytes
+      report(transferred, file.size)
+    })
+    await ftp.downloadTo(writer, `${sourceRoot}/${file.path}`)
+  }
+  report(file.size, file.size)
   return restoredOutcome(file.path, target, file.size)
 }
 

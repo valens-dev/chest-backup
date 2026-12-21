@@ -20,6 +20,7 @@ import { prepareIncremental, persistManifest, uploadedFrom } from "./incremental
 import { periodKeyFor } from "./periods"
 import { sweepStaleTempFiles } from "./temp-sweep"
 import { logger, withRunContext } from "../utils/logger"
+import { resolveTempDir } from "../utils/platform"
 import { RunTrigger } from "@chest-backup/shared"
 const createRunId = (): string =>
   `run-${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}-${Math.random().toString(36).slice(2, 8)}`
@@ -114,7 +115,7 @@ const buildBackupResult = (run: RunContext, destinationResults: StoreResult[], e
   totalUploadedBytes: summary.totalUploadedBytes,
 })
 const executeBackup = async (config: Config, run: RunContext, errors: string[], tempFiles: string[], onProgress?: BackupProgressCallback): Promise<BackupResult> => {
-  const tempDir = config.tempDir ?? "/tmp"
+  const tempDir = resolveTempDir(config.tempDir)
   mkdirSync(tempDir, { recursive: true })
   sweepStaleTempFiles(config)
   const periodKey = periodKeyFor(config.retentionMode, run.timestamp, new Date(run.startedAt))

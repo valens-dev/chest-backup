@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { createReadStream, readFileSync, statSync } from "node:fs"
 import { S3Client, DeleteObjectsCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3"
 import type { Destination } from "../types/config"
 import { RetentionMode } from "../types/config"
@@ -12,6 +12,7 @@ import { normalizeBase, mirrorPathFor, cleanRelativePath } from "../utils/mirror
 import { isPeriodKey, selectExpiredPeriodKeys } from "../backup/periods"
 import { uploadFiles, deleteFiles } from "./engine"
 import { resolveTarget, skippedOutcome, restoredOutcome, dryRunOutcome, appendChunkToFile } from "../restore/transfer"
+import { createThrottledTransform, isBandwidthLimited, waitForBandwidth } from "../utils/bandwidth"
 
 type S3ObjectKey = { key: string; size: number }
 
@@ -75,6 +76,15 @@ const removePeriodFolder = async (client: S3Client, bucket: string, base: string
   logger.info({ dir: `${base}/${periodKey}`, deleted: keys.length }, "deleted expired snapshot folder via S3 for retention")
 }
 
+const uploadS3File = async (client: S3Client, bucket: string, filePath: string, remotePath: string): Promise<unknown> => {
+  if (!isBandwidthLimited()) {
+    return client.send(new PutObjectCommand({ Bucket: bucket, Key: remotePath, Body: readFileSync(filePath) }))
+  }
+  const contentLength = statSync(filePath).size
+  const body = createReadStream(filePath).pipe(createThrottledTransform())
+  return client.send(new PutObjectCommand({ Bucket: bucket, Key: remotePath, Body: body, ContentLength: contentLength }))
+}
+
 const storeS3Incremental = async (files: FileStat[], toDelete: string[], dest: Destination, periodKey: string): Promise<StoreResult> => {
   if (!dest.host || !dest.accessKeyId || !dest.secretAccessKey) return { success: false, error: "S3 destination missing host, access key id or secret access key" }
   const client = buildClient(dest)
@@ -87,7 +97,7 @@ const storeS3Incremental = async (files: FileStat[], toDelete: string[], dest: D
       base,
       destLabel: makeDestLabel(dest),
       ensureDir: () => Promise.resolve(),
-      uploadFile: async (filePath, remotePath) => client.send(new PutObjectCommand({ Bucket: bucket, Key: remotePath, Body: readFileSync(filePath) })),
+      uploadFile: async (filePath, remotePath) => uploadS3File(client, bucket, filePath, remotePath),
     })
     const removal = await deleteFiles({ toDelete, base, deleteFile: (remotePath) => client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: [{ Key: remotePath }] } })) })
     const speed = speedFrom(upload.totalUploaded, upload.totalDuration)
@@ -170,6 +180,7 @@ const fetchS3File = async (client: S3Client, bucket: string, dest: Destination, 
   let transferred = 0
   for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
     const buffer = Buffer.from(chunk)
+    await waitForBandwidth(buffer.length)
     transferred += buffer.length
     onFileProgress(transferred, file.size)
     await appendChunkToFile(target, buffer)

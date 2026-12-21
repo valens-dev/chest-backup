@@ -1,7 +1,8 @@
-import type { Retention } from "../../types/api"
+import type { BandwidthConfig, Retention } from "../../types/api"
 import type { ExcludeSettings } from "../../types/api"
 import type { Schedule, NotificationConfig } from "@chest-backup/shared"
 import { RetentionMode } from "@core/types/config"
+import { configureBandwidthLimit } from "@core/utils/bandwidth"
 import { CronExpressionParser } from "cron-parser"
 import { getConfig, writeConfig } from "./config"
 import { invalidateSourceExclusions } from "./exclusions"
@@ -51,6 +52,16 @@ const updateRetention = (data: Retention): Retention => {
 
 const getExclude = (): ExcludeSettings => ({ patterns: getConfig().config.exclude ?? [] })
 
+const getBandwidth = (): BandwidthConfig => ({ limitKbps: getConfig().config.bandwidthLimit ?? 0 })
+
+const updateBandwidth = (data: BandwidthConfig): BandwidthConfig => {
+  const { config } = getConfig()
+  config.bandwidthLimit = data.limitKbps
+  writeConfig(config)
+  configureBandwidthLimit(data.limitKbps)
+  return getBandwidth()
+}
+
 const updateExclude = (data: ExcludeSettings): ExcludeSettings => {
   const { config } = getConfig()
   config.exclude = data.patterns
@@ -83,6 +94,8 @@ export {
   updateRetention,
   getExclude,
   updateExclude,
+  getBandwidth,
+  updateBandwidth,
   getNotifications,
   updateNotifications,
 }

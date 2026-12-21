@@ -4,11 +4,12 @@ import type { Config } from "../types/config"
 import type { DigestFn, DiffResult, FileStat, Manifest, ManifestEntry } from "../types/manifest"
 import { logger } from "../utils/logger"
 import { createExcludeFilter } from "../utils/exclude"
+import { resolveTempDir } from "../utils/platform"
 
 const MANIFEST_DIR = ".chest-manifests"
 
 const manifestPathFor = (config: Config, destId: string, periodKey: string): string =>
-  join(config.tempDir ?? "/tmp", MANIFEST_DIR, destId, `${periodKey}.json`)
+  join(resolveTempDir(config.tempDir), MANIFEST_DIR, destId, `${periodKey}.json`)
 
 const loadManifest = (path: string): Manifest => {
   if (!existsSync(path)) return {}

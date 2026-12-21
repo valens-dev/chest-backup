@@ -30,6 +30,7 @@ import { logger } from "../utils/logger"
 import { SFTP_SCAN_TIMEOUT_MS, withTimeout } from "../utils/timeout"
 import { listSnapshotFiles } from "./snapshots"
 import { isSafeRelative, normalizeRelative, restoreLocalFile, targetPathFor } from "./transfer"
+import { defaultRestoreRoot } from "../utils/platform"
 
 const selectFiles = (available: RestoreSnapshotFile[], requested: string[] | undefined): FileSelection => {
   if (!requested) return { selected: available, missing: [] }
@@ -133,7 +134,8 @@ const restoreWithHandler = async (args: RestoreHandlerArgs): Promise<RestoreResu
 const restoreLocal = (args: RestoreRunArgs): Promise<RestoreResult> =>
   restoreWithHandler({
     ...args,
-    handler: (file, onFileProgress) => restoreLocalFile(join(normalizeBase(args.dest.path), args.periodKey), file, args.context, onFileProgress),
+    handler: (file, onFileProgress) =>
+      restoreLocalFile(join(normalizeBase(args.dest.path), args.periodKey), file, args.context, onFileProgress),
   })
 const buildDriverArgs = (args: RestoreRunArgs): RestoreDriverArgs => ({
   dest: args.dest,
@@ -143,7 +145,7 @@ const buildDriverArgs = (args: RestoreRunArgs): RestoreDriverArgs => ({
   restoreWithHandler: (handler) => restoreWithHandler({ ...args, handler }),
 })
 const createContext = (options: RestoreOptions): RestoreContext => ({
-  targetRoot: resolve(options.targetRoot?.trim() || "/"),
+  targetRoot: resolve(options.targetRoot?.trim() || defaultRestoreRoot()),
   overwrite: options.overwrite ?? true,
   dryRun: options.dryRun ?? false,
 })

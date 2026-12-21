@@ -1,5 +1,6 @@
 import { statSync } from "node:fs"
 import { loadConfig } from "@core/config/loader"
+import { defaultConfigPath } from "@core/utils/platform"
 import { startDaemon } from "@core/daemon"
 import { logger } from "@core/utils/logger"
 import type { Config } from "@core/types/config"
@@ -30,15 +31,11 @@ const getActiveConfig = (): Config | null => {
 
 const loadConfigForApi = (): void => {
   const configPath = process.env.CHEST_CONFIG_PATH
-  if (!configPath) {
-    console.log("Chest-Backup config skipped (no CHEST_CONFIG_PATH)")
-    return
-  }
 
   try {
     activeConfig = loadConfig(configPath)
-    activeConfigPath = configPath
-    activeConfigMtime = statSync(configPath).mtimeMs
+    activeConfigPath = configPath ?? defaultConfigPath()
+    activeConfigMtime = statSync(activeConfigPath).mtimeMs
     console.log("Chest-Backup config loaded")
   } catch (err) {
     logger.fatal({ err }, "failed to load config")

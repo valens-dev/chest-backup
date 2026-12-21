@@ -14,7 +14,7 @@ import { ExclusionsCard } from "@/components/settings/exclusions-card"
 import { useTheme } from "@/lib/theme"
 import type { Theme } from "@/types/ui"
 import { formatDate } from "@/lib/utils"
-import { useSchedule, useUpdateSchedule, useRetention, useUpdateRetention, useNotifications, useUpdateNotifications, useTestNotification } from "@/hooks/queries/config"
+import { useSchedule, useUpdateSchedule, useRetention, useUpdateRetention, useNotifications, useUpdateNotifications, useTestNotification, useBandwidth, useUpdateBandwidth } from "@/hooks/queries/config"
 import type { RetentionSettings } from "@/types/mutations"
 import * as styles from "./page.styles"
 
@@ -58,6 +58,16 @@ export default function SettingsPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [testSent, setTestSent] = useState(false)
 
+  const { data: bandwidthData } = useBandwidth()
+  const updateBandwidthMutation = useUpdateBandwidth()
+  const [bandwidthLimit, setBandwidthLimit] = useState(0)
+
+  useEffect(() => {
+    if (bandwidthData) {
+      setBandwidthLimit(bandwidthData.limitKbps)
+    }
+  }, [bandwidthData])
+
   useEffect(() => {
     if (scheduleData) {
       setSchedule(scheduleData.schedule)
@@ -100,6 +110,10 @@ export default function SettingsPage() {
 
   const handleSaveRetention = () => {
     updateRetentionMutation.mutate({ globalRetention, retentionMode })
+  }
+
+  const handleSaveBandwidth = () => {
+    updateBandwidthMutation.mutate({ limitKbps: Math.max(0, Math.floor(bandwidthLimit || 0)) })
   }
 
   return (
@@ -219,6 +233,30 @@ export default function SettingsPage() {
       </div>
 
       <ExclusionsCard />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("settings.bandwidth")}</CardTitle>
+        </CardHeader>
+        <CardContent className={styles.bandwidthCard}>
+          <p className={styles.bandwidthDescription}>{t("settings.bandwidthDescription")}</p>
+          <div className={styles.bandwidthField}>
+            <Label>{t("settings.bandwidthLimit")}</Label>
+            <Input
+              type="number"
+              min={0}
+              value={bandwidthLimit}
+              onChange={(e) => {
+                setBandwidthLimit(Number(e.target.value))
+              }}
+            />
+            <p className={styles.bandwidthHint}>{t("settings.bandwidthHint")}</p>
+          </div>
+          <Button onClick={handleSaveBandwidth} disabled={updateBandwidthMutation.isPending} className="w-full">
+            {updateBandwidthMutation.isPending ? t("common.loading") : t("common.save")}
+          </Button>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>

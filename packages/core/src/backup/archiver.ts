@@ -36,7 +36,11 @@ const createArchive = async (
   tempFiles?.push(fileList)
 
   logger.info({ archiveName, fileCount: allFiles.length }, "archive creation started")
-  await $`tar czf ${archivePath} -C / -T ${fileList}`.quiet()
+  if (process.platform === "win32") {
+    await $`tar czf ${archivePath} -T ${fileList}`.quiet()
+  } else {
+    await $`tar czf ${archivePath} -C / -T ${fileList}`.quiet()
+  }
 
   const stats = statSync(archivePath)
   logger.info({ archiveName, size: stats.size, fileCount: allFiles.length }, "archive created")

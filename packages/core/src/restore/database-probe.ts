@@ -1,20 +1,16 @@
-import { existsSync, statSync } from "node:fs"
 import { $ } from "bun"
+import { statSync } from "node:fs"
 import { isDatabaseName } from "@chest-backup/shared"
 import type { PostgresContainerSource, PostgresSource, SqliteContainerSource, SqliteSource } from "../types/config"
 import type { DatabaseProbe, DatabaseSource, ShellResult } from "../types/database"
 import { logger } from "../utils/logger"
-
-const PG_VERSIONS = [19, 18, 17, 16]
+import { resolvePostgresTool } from "../utils/platform"
 
 const assertDbName = (database: string): void => {
   if (!isDatabaseName(database)) throw new Error(`Invalid database name: ${database}`)
 }
 
-const pgBinPath = (name: string): string => {
-  const candidates = PG_VERSIONS.map((version) => `/usr/lib/postgresql/${String(version)}/bin/${name}`)
-  return candidates.find(existsSync) ?? name
-}
+const pgBinPath = (name: string): string => resolvePostgresTool(name)
 
 const escapeLiteral = (value: string): string => value.replace(/'/g, "''")
 

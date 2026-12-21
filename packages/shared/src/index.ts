@@ -12,7 +12,16 @@ export {
   RestoreFileStatus,
   RunSort,
 } from "./types/enums"
-export type { Source, Destination, Schedule, NotificationConfig, ContainerVolume, SourceExclusion, SourceExclusions } from "./types/config"
+export type {
+  Source,
+  Destination,
+  Schedule,
+  NotificationConfig,
+  BandwidthConfig,
+  ContainerVolume,
+  SourceExclusion,
+  SourceExclusions,
+} from "./types/config"
 export type { StoreResult, BackupRecord, LogEntry, RunStats } from "./types/run"
 export type {
   RestoreSnapshot,

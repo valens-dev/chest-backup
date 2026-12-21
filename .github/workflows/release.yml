@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build
+        run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Download Bun runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path contrib/windows/runtime | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip" -OutFile "$env:RUNNER_TEMP\bun-windows-x64.zip"
+          Expand-Archive -Path "$env:RUNNER_TEMP\bun-windows-x64.zip" -DestinationPath "$env:RUNNER_TEMP\bun-win" -Force
+          $bun = Get-ChildItem "$env:RUNNER_TEMP\bun-win" -Filter bun.exe -Recurse | Select-Object -First 1
+          if (-not $bun) { throw "bun.exe not found in downloaded archive" }
+          Copy-Item -LiteralPath $bun.FullName -Destination "contrib/windows/runtime/bun.exe" -Force
+      - name: Install Inno Setup and NSSM
+        run: choco install innosetup nssm -y --no-progress
+      - name: Stage NSSM
+        shell: pwsh
+        run: |
+          $nssm = Get-ChildItem "C:\ProgramData\chocolatey" -Filter nssm.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "win64" } |
+            Select-Object -First 1
+          if (-not $nssm) {
+            $nssm = Get-ChildItem "C:\ProgramData\chocolatey" -Filter nssm.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $nssm) { throw "nssm.exe not found after choco install" }
+          Copy-Item -LiteralPath $nssm.FullName -Destination "contrib/windows/runtime/nssm.exe" -Force
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "C:\Program Files (x86)", "C:\Program Files" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found after installing Inno Setup" }
+          & $iscc.FullName "/DAppVersion=${{ steps.version.outputs.version }}" "contrib\windows\chest-backup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: contrib/windows/out/ChestBackup-Setup-${{ steps.version.outputs.version }}.exe
+          generate_release_notes: true
+          fail_on_unmatched_files: true

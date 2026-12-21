@@ -445,6 +445,10 @@
     "excludePatternHint": "Podržava direktorijum globove (**/cache/**), apsolutne putanje (/data/drafts) i imena fajlova (*.log). Izuzeti fajlovi se nikada ne šalju niti brišu sa odredišta.",
     "excludePatternsEmpty": "Nema šablona za izuzimanje — svaki fajl se backup-uje.",
     "exclusionsSkipped": "Trenutno je preskočeno {{count}} fajlova",
+    "bandwidth": "Mrežni protok",
+    "bandwidthDescription": "Ograničite koliko protoka backupi i restore mogu koristiti da ne uspore vašu vezu.",
+    "bandwidthLimit": "Ograničenje protoka (KB/s)",
+    "bandwidthHint": "0 = bez ograničenja. Primjenjuje se na sva slanja i restore, zajednički za paralelna odredišta.",
     "cronFormatHint": "Cron format: minuta sat dan u mjesecu mjesec dan u tjednu"
   },
   "status": {

@@ -69,9 +69,19 @@ systemctl --user link /usr/lib/systemd/user/chest-backup.service
 systemctl --user enable --now chest-backup
 ```
 
+### Windows
+
+Download and run the setup wizard `ChestBackup-Setup-<version>.exe` from [GitHub Releases](https://github.com/valens-dev/chest-backup/releases). It bundles the Bun runtime, configures the app, and can install Chest-Backup as a Windows service with an optional tray icon. See [`contrib/windows/README.md`](contrib/windows/README.md) for details.
+
+For a from-source PowerShell install (requires Bun on `PATH`):
+
+```powershell
+.\contrib\windows\install.ps1
+```
+
 ## Configuration
 
-`chest-backup.json` holds `schedule`, `retention`, `paths`, `sqlite`, `sources`, `exclude`, `destinations` and `notifications`. See `chest-backup.json.example` for a fully commented template. `exclude` takes glob patterns (`**/cdn-cache/**`, `/data/drafts/**`, `*.log`) for files that are never uploaded or deleted.
+`chest-backup.json` holds `schedule`, `retention`, `paths`, `sqlite`, `sources`, `exclude`, `destinations`, `bandwidthLimit` and `notifications`. See `chest-backup.json.example` for a fully commented template. `exclude` takes glob patterns (`**/cdn-cache/**`, `/data/drafts/**`, `*.log`) for files that are never uploaded or deleted. `bandwidthLimit` caps network transfers in KB/s (`0` = unlimited) so backups and restores don't saturate a slow connection; it is also editable in Settings → Network Bandwidth.
 
 CLI flags: `--config <path>`, `--dry-run`, `--run-now`.
 
@@ -102,8 +112,8 @@ CLI flags: `--config <path>`, `--dry-run`, `--run-now`.
 |---|---|---|
 | `API_HOST` | `127.0.0.1` | API bind address |
 | `API_PORT` | `5199` | API port |
-| `CHEST_CONFIG_PATH` | `./chest-backup.json` | Path to config file |
-| `CHEST_DATA_DIR` | `~/.local/share/chest-backup` | Where run history and logs are stored |
+| `CHEST_CONFIG_PATH` | `./chest-backup.json` if present, otherwise the platform user config dir | Path to config file |
+| `CHEST_DATA_DIR` | `~/.local/share/chest-backup` (`%LOCALAPPDATA%\chest-backup` on Windows) | Where run history and logs are stored |
 | `LOG_LEVEL` | `info` | Log verbosity (`debug`, `info`, `warn`, `error`) |
 
 Run history and logs are stored under `CHEST_DATA_DIR` (`backup-history.json`, capped at 500 runs, and a rotated `logs.jsonl`). Pre-restore backups are written to `CHEST_DATA_DIR/restore-backups/<job-id>/` and are not cleaned up automatically.

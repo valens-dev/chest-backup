@@ -51,6 +51,10 @@ interface ExcludeSettings {
   patterns: string[]
 }
 
+interface BandwidthConfig {
+  limitKbps: number
+}
+
 interface SourceExclusion {
   path: string
   total: number
@@ -86,6 +90,7 @@ export type {
   CpuTimes,
   Retention,
   ExcludeSettings,
+  BandwidthConfig,
   SourceExclusion,
   SourceExclusions,
   LogStats,
