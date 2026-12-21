@@ -19,23 +19,50 @@ if (-not (Test-Path -LiteralPath $apiEntry)) { throw "API bundle not found at $a
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ConfigPath) | Out-Null
 
-& $nssm stop $serviceName 2>$null | Out-Null
-& $nssm remove $serviceName confirm 2>$null | Out-Null
+function Invoke-Nssm {
+  param([Parameter(ValueFromRemainingArguments = $true)][string[]]$NssmArgs)
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $nssm @NssmArgs 2>$null | Out-Null
+    return $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previous
+  }
+}
 
-& $nssm install $serviceName $bun $apiEntry
-if ($LASTEXITCODE -ne 0) { throw "Failed to create Windows service" }
+if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+  [void](Invoke-Nssm stop $serviceName)
+  [void](Invoke-Nssm remove $serviceName confirm)
+  Start-Sleep -Milliseconds 500
+}
 
-& $nssm set $serviceName AppDirectory $InstallDir
-& $nssm set $serviceName DisplayName "Chest-Backup"
-& $nssm set $serviceName Description "Chest-Backup web UI and backup daemon"
-& $nssm set $serviceName Start SERVICE_AUTO_START
-& $nssm set $serviceName AppEnvironmentExtra "CHEST_CONFIG_PATH=$ConfigPath" "CHEST_DATA_DIR=$DataDir" "WEB_DIST_PATH=$webDist" "LOG_LEVEL=info" "API_HOST=127.0.0.1" "API_PORT=5199"
-& $nssm set $serviceName AppStdout (Join-Path $DataDir "service.log")
-& $nssm set $serviceName AppStderr (Join-Path $DataDir "service.log")
-& $nssm set $serviceName AppRotateFiles 1
-& $nssm set $serviceName AppRotateOnline 1
-& $nssm set $serviceName AppExit Default Restart
-& $nssm set $serviceName AppRestartDelay 5000
+if ((Invoke-Nssm install $serviceName $bun $apiEntry) -ne 0) { throw "Failed to create Windows service" }
 
-& $nssm start $serviceName
-if ($LASTEXITCODE -ne 0) { throw "Failed to start Chest-Backup Windows service" }
+$settings = @(
+  @("AppDirectory", $InstallDir),
+  @("DisplayName", "Chest-Backup"),
+  @("Description", "Chest-Backup web UI and backup daemon"),
+  @("Start", "SERVICE_AUTO_START"),
+  @("AppEnvironmentExtra", "CHEST_CONFIG_PATH=$ConfigPath", "CHEST_DATA_DIR=$DataDir", "WEB_DIST_PATH=$webDist", "LOG_LEVEL=info", "API_HOST=127.0.0.1", "API_PORT=5199"),
+  @("AppStdout", (Join-Path $DataDir "service.log")),
+  @("AppStderr", (Join-Path $DataDir "service.log")),
+  @("AppRotateFiles", "1"),
+  @("AppRotateOnline", "1"),
+  @("AppExit", "Default", "Restart"),
+  @("AppRestartDelay", "5000")
+)
+
+foreach ($setting in $settings) {
+  if ((Invoke-Nssm set $serviceName @setting) -ne 0) {
+    throw "Failed to configure Windows service: $($setting -join ' ')"
+  }
+}
+
+Set-ItemProperty `
+  -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$serviceName\Parameters" `
+  -Name AppParameters `
+  -Value ('"' + $apiEntry + '"') `
+  -Type String
+
+if ((Invoke-Nssm start $serviceName) -ne 0) { throw "Failed to start Chest-Backup Windows service" }

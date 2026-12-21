@@ -51,6 +51,7 @@ Name: "{localappdata}\chest-backup"; Flags: uninsneveruninstall
 Source: "runtime\bun.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "runtime\nssm.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "..\..\packages\api\dist\index.js"; DestDir: "{app}\packages\api\dist"; Flags: ignoreversion
+Source: "..\..\packages\api\package.json"; DestDir: "{app}\packages\api"; Flags: ignoreversion
 Source: "..\..\packages\web\dist\*"; DestDir: "{app}\packages\web\dist"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\package.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\chest-backup.default.json"; DestDir: "{app}"; Flags: ignoreversion
@@ -80,7 +81,6 @@ Name: "{userstartup}\Chest-Backup"; Filename: "{sys}\wscript.exe"; Parameters: "
 Name: "{userstartup}\Chest-Backup Tray"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\bin\chest-backup-tray.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\favicon.ico"; Comment: "Show the Chest-Backup tray icon"; Tasks: tray
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\bin\install-service.ps1"" -InstallDir ""{app}"" -ConfigPath ""{userappdata}\chest-backup\chest-backup.json"" -DataDir ""{localappdata}\chest-backup"""; StatusMsg: "Installing Chest-Backup Windows service..."; Flags: runhidden waituntilterminated; Tasks: service
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\bin\chest-backup-tray.vbs"""; WorkingDir: "{app}"; Description: "Show Chest-Backup tray icon"; Flags: nowait postinstall skipifsilent; Tasks: tray
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\bin\chest-backup.vbs"""; WorkingDir: "{app}"; Description: "Launch Chest-Backup"; Flags: nowait postinstall skipifsilent; Check: ManualLaunchAllowed
 
@@ -108,6 +108,19 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopRunningApp();
   Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Params: String;
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('service') then
+  begin
+    Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\bin\install-service.ps1') + '" -InstallDir "' + ExpandConstant('{app}') + '" -ConfigPath "' + ExpandConstant('{userappdata}\chest-backup\chest-backup.json') + '" -DataDir "' + ExpandConstant('{localappdata}\chest-backup') + '"';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+      RaiseException('Failed to install the Chest-Backup Windows service (exit code ' + IntToStr(ResultCode) + ').');
+  end;
 end;
 
 function InitializeUninstall(): Boolean;

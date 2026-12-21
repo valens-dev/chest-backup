@@ -46,6 +46,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir "packages\web")
 New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir "bin") | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $repoRoot "packages\api\dist\index.js") -Destination (Join-Path $InstallDir "packages\api\dist\index.js") -Force
+Copy-Item -LiteralPath (Join-Path $repoRoot "packages\api\package.json") -Destination (Join-Path $InstallDir "packages\api\package.json") -Force
 $webDistTarget = Join-Path $InstallDir "packages\web\dist"
 if (Test-Path -LiteralPath $webDistTarget) {
   Remove-Item -LiteralPath $webDistTarget -Recurse -Force

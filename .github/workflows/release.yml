@@ -43,13 +43,12 @@ jobs:
       - name: Stage NSSM
         shell: pwsh
         run: |
-          $nssm = Get-ChildItem "C:\ProgramData\chocolatey" -Filter nssm.exe -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match "win64" } |
+          $nssm = @("C:\ProgramData\chocolatey\lib", "C:\ProgramData\chocolatey") |
+            ForEach-Object { Get-ChildItem $_ -Filter nssm.exe -Recurse -ErrorAction SilentlyContinue } |
+            Where-Object { $_.VersionInfo.FileDescription -notmatch "Shim" } |
+            Sort-Object Length -Descending |
             Select-Object -First 1
-          if (-not $nssm) {
-            $nssm = Get-ChildItem "C:\ProgramData\chocolatey" -Filter nssm.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          }
-          if (-not $nssm) { throw "nssm.exe not found after choco install" }
+          if (-not $nssm) { throw "real nssm.exe not found after choco install" }
           Copy-Item -LiteralPath $nssm.FullName -Destination "contrib/windows/runtime/nssm.exe" -Force
       - name: Read version
         id: version
